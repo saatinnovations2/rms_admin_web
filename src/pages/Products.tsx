@@ -36,6 +36,7 @@ export default function Products() {
   const [editing, setEditing] = useState<Product | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Product | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const [uploadResult, setUploadResult] = useState<UploadResult | null>(null)
 
   // Debounce the search box
   useEffect(() => {
@@ -84,12 +85,18 @@ export default function Products() {
       fd.append('file', file)
       return api<Record<string, unknown>>('/products/upload/all', { method: 'POST', body: fd })
     },
-    onSuccess: (res) => {
+    onSuccess: (res, file) => {
       refresh()
-      const errors = Array.isArray(res?.errors) ? (res.errors as string[]) : []
-      toast(errors.length ? `Uploaded with ${errors.length} row error(s): ${errors[0]}` : 'Products uploaded', errors.length ? 'error' : 'success')
+      setUploadResult({
+        fileName: file.name,
+        failed: null,
+        total: Number(res?.totalRecords ?? 0),
+        added: Number(res?.successRecords ?? 0),
+        skipped: Number(res?.skippedExisting ?? 0),
+        errors: Array.isArray(res?.errors) ? (res.errors as string[]) : [],
+      })
     },
-    onError: (e) => toast(e.message, 'error'),
+    onError: (e, file) => setUploadResult({ fileName: file.name, failed: e.message, total: 0, added: 0, skipped: 0, errors: [] }),
   })
 
   const products = list.data?.data ?? []
@@ -126,6 +133,11 @@ export default function Products() {
           </>
         }
       />
+
+      {upload.isPending && (
+        <div className="mb-4 rounded-lg bg-white px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200">Uploading and checking the file…</div>
+      )}
+      {uploadResult && <UploadResultModal result={uploadResult} onClose={() => setUploadResult(null)} />}
 
       <Card>
         <div className="border-b border-slate-100 p-4">
@@ -370,4 +382,61 @@ function minutesToPrep(v: string): string {
   const total = Math.max(0, Math.round(Number(v || 0) * 60))
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`
+}
+
+interface UploadResult {
+  fileName: string
+  /** Set when the whole upload was refused (bad file, server error). */
+  failed: string | null
+  total: number
+  added: number
+  skipped: number
+  errors: string[]
+}
+
+/** What happened to an Excel upload: completed, completed with problems, or failed. */
+function UploadResultModal({ result, onClose }: { result: UploadResult; onClose: () => void }) {
+  const status = result.failed
+    ? { label: 'Upload failed', tone: 'red' as const, text: result.failed }
+    : result.errors.length > 0
+      ? { label: result.added > 0 ? 'Completed with problems' : 'Nothing added', tone: 'amber' as const,
+          text: 'Fix the rows below in the file and upload it again. Rows already added are skipped next time.' }
+      : result.added === 0 && result.skipped > 0
+        ? { label: 'Nothing new', tone: 'slate' as const, text: 'Every product in this file already exists.' }
+        : result.added === 0
+          ? { label: 'Nothing added', tone: 'amber' as const, text: 'The file has no product rows under the header row.' }
+          : { label: 'Completed', tone: 'green' as const, text: 'The products are on your menu now.' }
+  return (
+    <Modal open title={`Upload: ${result.fileName}`} onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
+      <div className="space-y-4">
+        <div className="flex flex-col items-start gap-1.5">
+          <Badge tone={status.tone}>{status.label}</Badge>
+          <span className="text-sm text-slate-600">{status.text}</span>
+        </div>
+        {!result.failed && (
+          <div className="grid grid-cols-4 gap-2 text-center">
+            {[
+              ['Rows read', result.total],
+              ['Added', result.added],
+              ['Already existed', result.skipped],
+              ['Errors', result.errors.length],
+            ].map(([label, n]) => (
+              <div key={label as string} className="rounded-lg bg-slate-50 px-2 py-3 ring-1 ring-slate-200">
+                <div className={`text-xl font-semibold tabular-nums ${label === 'Errors' && Number(n) > 0 ? 'text-red-700' : label === 'Added' && Number(n) > 0 ? 'text-emerald-700' : 'text-slate-900'}`}>{n}</div>
+                <div className="text-xs text-slate-500">{label}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        {result.errors.length > 0 && (
+          <div>
+            <div className="mb-1.5 text-sm font-medium text-slate-700">Rows not added</div>
+            <ul className="max-h-60 space-y-1 overflow-y-auto rounded-lg bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
+              {result.errors.map((e, i) => <li key={i}>{e}</li>)}
+            </ul>
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
 }
