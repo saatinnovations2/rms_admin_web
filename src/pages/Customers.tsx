@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { BookOpen, Gift, Pencil, Plus, Power, Star, Trash2 } from 'lucide-react'
+import { describeRate, useLoyaltySettings } from '../lib/loyalty'
+import { LoyaltySettingsModal } from '../components/LoyaltySettingsModal'
 import { api } from '../lib/api'
 import { normalizeCustomer, type CreditSummary, type Customer, type Page } from '../lib/types'
 import { formatMoney, formatUtcDateTime } from '../lib/format'
@@ -11,6 +13,8 @@ import { useToast } from '../components/toast'
 const PAGE_SIZE = 25
 
 export default function Customers() {
+  const loyalty = useLoyaltySettings()
+  const [loyaltyOpen, setLoyaltyOpen] = useState(false)
   const qc = useQueryClient()
   const toast = useToast()
   const [page, setPage] = useState(1)
@@ -60,11 +64,20 @@ export default function Customers() {
     <>
       <PageHeader
         title="Customers"
-        description="Regular and credit customers. They earn 5% of each bill as loyalty points."
+        description={
+          loyalty.data?.enabled
+            ? `Regular and credit customers. Loyalty: ${describeRate(loyalty.data)}.`
+            : 'Regular and credit customers. Loyalty points are off.'
+        }
         actions={
-          <Button onClick={() => setEditing('new')}>
-            <Plus className="size-4" /> Add customer
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setLoyaltyOpen(true)} disabled={!loyalty.data}>
+              <Star className="size-4" /> Loyalty settings
+            </Button>
+            <Button onClick={() => setEditing('new')}>
+              <Plus className="size-4" /> Add customer
+            </Button>
+          </div>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-4">
@@ -124,7 +137,11 @@ export default function Customers() {
                     {c.email && <div className={c.phone ? 'text-xs text-slate-500' : ''}>{c.email}</div>}
                   </Td>
                   <Td>{c.panNumber || '—'}</Td>
-                  <Td className="text-right tabular-nums">{c.loyaltyPoints.toFixed(2)}</Td>
+                  <Td className="text-right tabular-nums">
+                    <Link to={`/customers/${c.id}/loyalty`} className="font-medium text-brand-700 hover:underline" title="Points history">
+                      {Math.floor(c.loyaltyPoints + 1e-9).toLocaleString()}
+                    </Link>
+                  </Td>
                   <Td className="text-right tabular-nums">
                     <OwesCell summary={creditById.get(c.id)} customerId={c.id} />
                   </Td>
@@ -138,6 +155,14 @@ export default function Customers() {
                         title="Credit history"
                       >
                         <BookOpen className="size-4" />
+                      </Link>
+                      <Link
+                        to={`/customers/${c.id}/loyalty`}
+                        className="inline-flex items-center rounded-lg px-2 py-2 text-slate-600 hover:bg-slate-100"
+                        aria-label={`Loyalty points of ${c.name}`}
+                        title="Loyalty points"
+                      >
+                        <Gift className="size-4" />
                       </Link>
                       <Button variant="ghost" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`} title="Edit">
                         <Pencil className="size-4" />
@@ -158,6 +183,7 @@ export default function Customers() {
         )}
       </Card>
       )}
+      {loyaltyOpen && loyalty.data && <LoyaltySettingsModal initial={loyalty.data} onClose={() => setLoyaltyOpen(false)} />}
       {editing && (
         <CustomerForm
           customer={editing === 'new' ? null : editing}

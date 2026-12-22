@@ -86,7 +86,12 @@ export default function BillDetail() {
           </Table>
           <dl className="space-y-1 border-t border-slate-100 p-4 text-sm">
             <Row label="Sub total" value={formatMoney(b.subTotal)} />
-            {b.discountAmount > 0 && <Row label="Discount" value={`− ${formatMoney(b.discountAmount)}`} />}
+            {b.discountAmount - b.loyaltyDiscount > 0.004 && (
+              <Row label="Discount" value={`− ${formatMoney(b.discountAmount - b.loyaltyDiscount)}`} />
+            )}
+            {b.loyaltyDiscount > 0 && (
+              <Row label={`Loyalty (${b.pointsRedeemed} points)`} value={`− ${formatMoney(b.loyaltyDiscount)}`} />
+            )}
             <Row label="Tax" value={formatMoney(b.taxAmount)} />
             <Row label="Grand total" value={formatMoney(b.grandTotal)} strong />
           </dl>
@@ -94,6 +99,20 @@ export default function BillDetail() {
         <Card className="space-y-4 p-5 text-sm">
           <Info label="Status" value={b.isVoid ? <Badge tone="red">Void</Badge> : <Badge tone="green">Paid</Badge>} />
           <Info label="Payment mode" value={b.paymentMode || '—'} />
+          {(b.pointsEarned > 0 || b.pointsRedeemed > 0) && (
+            <Info
+              label="Loyalty points"
+              value={
+                b.customerId ? (
+                  <Link to={`/customers/${b.customerId}/loyalty`} className="text-brand-700 hover:underline">
+                    {[b.pointsEarned > 0 && `+${b.pointsEarned} earned`, b.pointsRedeemed > 0 && `${b.pointsRedeemed} used`].filter(Boolean).join(' · ')}
+                  </Link>
+                ) : (
+                  [b.pointsEarned > 0 && `+${b.pointsEarned} earned`, b.pointsRedeemed > 0 && `${b.pointsRedeemed} used`].filter(Boolean).join(' · ')
+                )
+              }
+            />
+          )}
           <Info label="Fiscal year" value={b.fiscalYear || '—'} />
           <Info label="Customer" value={b.customer || 'Walk-in'} />
           {b.customerPan && <Info label="Customer PAN" value={b.customerPan} />}

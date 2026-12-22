@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRightLeft, Ban, CheckCheck, Eye, Plus, Receipt, Search, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, Ban, CheckCheck, Combine, Eye, Plus, Receipt, Search, Trash2, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { normalizeCustomer, normalizeOrder, normalizeProduct, type Order, type OrderItem, type Page } from '../lib/types'
+import { normalizeCustomer, normalizeOrder, normalizeProduct, tablesLabel, type Order, type OrderItem, type Page } from '../lib/types'
 import { formatMoney, formatUtcDateTime } from '../lib/format'
 import { Badge, Button, Card, Chip, ConfirmDialog, ErrorBanner, Input, Modal, PageHeader, Spinner, Table, Td, Th } from '../components/ui'
 import { useToast } from '../components/toast'
 import { posNow, Stepper } from '../components/ordering'
+import { maxRedeemable, useLoyaltySettings, type LoyaltyBalance } from '../lib/loyalty'
 import { ORDER_TYPE_LABEL, OrderStatusBadge, KitchenBadge } from './Orders'
 
 const VAT_RATE = 0.13
@@ -33,6 +34,7 @@ export default function OrderDetail() {
   const [voiding, setVoiding] = useState<OrderItem | null>(null)
   const [adding, setAdding] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [merging, setMerging] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
   // Arriving from "Send & bill" on the new-order page opens the bill straight away
@@ -81,10 +83,11 @@ export default function OrderDetail() {
         <ArrowLeft className="size-4" /> All orders
       </Link>
       <PageHeader
-        title={dineIn ? `Table ${o.tableNumber || '—'} · Order #${o.id}` : `Order #${o.id}`}
+        title={dineIn ? `Table ${tablesLabel(o) || '—'} · Order #${o.id}` : `Order #${o.id}`}
         description={[
           formatUtcDateTime(o.orderPlacedTime),
           ORDER_TYPE_LABEL[o.orderType] ?? o.orderType,
+          o.mergedTables.length > 0 && `Tables ${tablesLabel(o)}`,
           o.customerName,
           dineIn && o.guest ? `${o.guest} guests` : null,
           o.branchName,
@@ -95,13 +98,23 @@ export default function OrderDetail() {
           .join(' · ')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <OrderStatusBadge status={o.status} billed={o.isBilled} cancelled={o.isCancelled} />
+            <OrderStatusBadge status={o.status} billed={o.isBilled} cancelled={o.isCancelled} mergedInto={o.mergedInto} />
+            {o.mergedInto && (
+              <Link to={`/orders/${o.mergedInto}`} className="text-sm font-medium text-brand-700 hover:underline">
+                Open order #{o.mergedInto}
+              </Link>
+            )}
             {o.invoiceNumber && <Badge tone="slate">Bill {o.invoiceNumber}</Badge>}
             {open && (
               <>
                 {dineIn && (
                   <Button variant="secondary" onClick={() => setMoving(true)}>
                     <ArrowRightLeft className="size-4" /> Move table
+                  </Button>
+                )}
+                {dineIn && (
+                  <Button variant="secondary" onClick={() => setMerging(true)}>
+                    <Combine className="size-4" /> Merge table
                   </Button>
                 )}
                 <Button variant="secondary" onClick={() => setAdding(true)}>
@@ -233,6 +246,7 @@ export default function OrderDetail() {
       {voiding && <VoidModal order={o} item={voiding} onClose={() => setVoiding(null)} onDone={refresh} />}
       {adding && <AddItemsModal order={o} onClose={() => setAdding(false)} onDone={refresh} />}
       {moving && <MoveModal order={o} onClose={() => setMoving(false)} onDone={refresh} />}
+      {merging && <MergeModal order={o} onClose={() => setMerging(false)} onDone={refresh} />}
       {billing && <BillModal order={o} onClose={() => setBilling(false)} onDone={refresh} />}
       <ConfirmDialog
         open={cancelling}
@@ -452,6 +466,76 @@ interface TableStatus {
   tableName: string
   capacity: number
   busy: boolean
+  orderId: number | null
+  amount: number | null
+  guests: number | null
+  joinedTo: string | null
+}
+
+/** Moves another busy table's order into this one; that table stays joined until the bill. */
+function MergeModal({ order, onClose, onDone }: { order: Order; onClose: () => void; onDone: () => void }) {
+  const toast = useToast()
+  const [sourceId, setSourceId] = useState<number | null>(null)
+  const tables = useQuery({
+    queryKey: ['table-status', order.branchId],
+    queryFn: () => api<TableStatus[]>(`/tables/status/${order.branchId}`),
+  })
+  // Each other open order once, by its main table
+  const choices = (tables.data ?? []).filter((t) => t.busy && t.orderId && t.orderId !== order.id && !t.joinedTo)
+  const source = choices.find((t) => t.orderId === sourceId)
+  const save = useMutation({
+    mutationFn: () => api(`/orders/${order.id}/merge`, { method: 'POST', body: { sourceOrderId: sourceId } }),
+    onSuccess: () => {
+      onDone()
+      onClose()
+      toast(`${source?.tableName} merged into ${order.tableNumber}. One bill for both.`)
+    },
+  })
+  return (
+    <Modal
+      open
+      title={`Merge a table into ${tablesLabel(order)}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button loading={save.isPending} disabled={!sourceId} onClick={() => save.mutate()}>
+            <Combine className="size-4" /> Merge{source ? ` ${source.tableName}` : ''}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {save.error && <ErrorBanner error={save.error} />}
+        <p className="text-sm text-slate-600">
+          The chosen table's items move into this order and it stays joined ({order.tableNumber} + …) until the bill.
+          Then both tables are free.
+        </p>
+        {tables.isLoading ? (
+          <Spinner />
+        ) : choices.length === 0 ? (
+          <p className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-600">No other table has an open order.</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {choices.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setSourceId(t.orderId)}
+                aria-pressed={sourceId === t.orderId}
+                className={`rounded-xl p-3 text-left ring-1 ${sourceId === t.orderId ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-slate-200 hover:bg-slate-50'}`}
+              >
+                <div className="text-lg font-bold text-slate-900">{t.tableName}</div>
+                <div className="text-xs text-slate-500">
+                  #{t.orderId} · {formatMoney(t.amount ?? 0)}{t.guests ? ` · ${t.guests} guests` : ''}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
 }
 
 function MoveModal({ order, onClose, onDone }: { order: Order; onClose: () => void; onDone: () => void }) {
@@ -528,7 +612,20 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
   // Same arithmetic as the POS bill
   const vat = subtotal * VAT_RATE
   const discount = subtotal * (discountPct / 100)
-  const total = subtotal + vat - discount
+  // Loyalty points: the customer's balance from the server, used as an extra discount
+  const loyaltySettings = useLoyaltySettings()
+  const loyaltyOn = !!loyaltySettings.data?.enabled
+  const balance = useQuery({
+    queryKey: ['loyalty-balance', customerId],
+    queryFn: () => api<LoyaltyBalance>(`/loyalty/customers/${customerId}/balance`),
+    enabled: loyaltyOn && customerId != null,
+  })
+  const [usePoints, setUsePoints] = useState(0)
+  const beforePoints = subtotal + vat - discount
+  const maxPoints = balance.data ? maxRedeemable(balance.data.points, beforePoints, balance.data.settings) : 0
+  const points = customerId != null && loyaltyOn ? Math.min(usePoints, maxPoints) : 0
+  const pointsValue = balance.data ? Math.round(points * balance.data.settings.pointValue * 100) / 100 : 0
+  const total = beforePoints - pointsValue
   const needsCustomer = payment === 'Credit' || payment === 'Complimentary'
   const customer = (customers.data ?? []).find((c) => c.id === customerId) ?? null
   const matches = (customers.data ?? [])
@@ -551,7 +648,10 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
           paymentMode: payment,
           totalAmount: Number(subtotal.toFixed(2)),
           taxAmount: Number(vat.toFixed(2)),
-          discount: Number(discount.toFixed(2)),
+          // Loyalty value is part of the discount, and sent on its own so the server can check it
+          discount: Number((discount + pointsValue).toFixed(2)),
+          redeemPoints: points,
+          loyaltyDiscount: pointsValue,
           grandTotal: Number(total.toFixed(2)),
           printCount: 0,
           billItemRequestList: lines.map((i) => ({
@@ -568,7 +668,7 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
       // Straight to the bill, where it can be printed
       if (res?.id) navigate(`/bills/${res.id}`)
       onClose()
-      toast(`Bill ${res?.invoiceNumber ?? ''} saved · ${formatMoney(total)} ${payment}`)
+      toast(`Bill ${res?.invoiceNumber ?? ''} saved · ${formatMoney(total)} ${payment}${points ? ` · ${points} points used` : ''}`)
     },
   })
 
@@ -608,7 +708,7 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
               <span className="text-sm">
                 <b className="text-slate-900">{customer.name}</b> <span className="text-slate-500">{customer.phone}</span>
               </span>
-              <Button variant="ghost" className="px-2" aria-label="Remove customer" onClick={() => setCustomerId(null)}>
+              <Button variant="ghost" className="px-2" aria-label="Remove customer" onClick={() => { setCustomerId(null); setUsePoints(0) }}>
                 <X className="size-4" />
               </Button>
             </div>
@@ -628,10 +728,57 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
             </>
           )}
         </Group>
+        {loyaltyOn && customer && (
+          <Group label="Loyalty points">
+            {balance.isLoading ? (
+              <Spinner />
+            ) : balance.error ? (
+              <ErrorBanner error={balance.error} onRetry={() => balance.refetch()} />
+            ) : balance.data ? (
+              <div className="rounded-lg p-3 ring-1 ring-slate-200">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span>
+                    <b className="text-slate-900">{balance.data.points.toLocaleString()} points</b>
+                    <span className="text-slate-500"> · worth {formatMoney(balance.data.value)}</span>
+                  </span>
+                  {maxPoints > 0 ? (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min={0}
+                        max={maxPoints}
+                        step={1}
+                        value={points || ''}
+                        placeholder="0"
+                        onChange={(e) => setUsePoints(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                        className="w-24 text-right"
+                        aria-label="Points to use"
+                      />
+                      <Button variant="secondary" className="whitespace-nowrap" onClick={() => setUsePoints(points === maxPoints ? 0 : maxPoints)}>
+                        {points === maxPoints ? 'Don’t use' : `Use ${maxPoints}`}
+                      </Button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-500">
+                      {balance.data.points < balance.data.settings.minRedeemPoints
+                        ? `Needs ${balance.data.settings.minRedeemPoints} points to use`
+                        : 'No points to use on this bill'}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  This bill earns about {Math.floor(Math.max(0, total) / balance.data.settings.spendPerPoint)} points
+                  {payment === 'Complimentary' ? ' (none for complimentary)' : ''}.
+                </p>
+              </div>
+            ) : null}
+          </Group>
+        )}
         <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
           <Row label="Subtotal" value={formatMoney(subtotal)} />
           <Row label="VAT 13%" value={formatMoney(vat)} />
           {discount > 0 && <Row label={`Discount ${discountPct}%`} value={`- ${formatMoney(discount)}`} />}
+          {pointsValue > 0 && <Row label={`Loyalty ${points} points`} value={`- ${formatMoney(pointsValue)}`} />}
           <div className="flex justify-between border-t border-slate-200 pt-1 text-base font-semibold text-slate-900">
             <span>Total</span>
             <span className="tabular-nums">{formatMoney(total)}</span>

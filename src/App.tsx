@@ -20,6 +20,7 @@ import Terminals from './pages/Terminals'
 import Floor from './pages/Floor'
 import Customers from './pages/Customers'
 import CustomerCredit from './pages/CustomerCredit'
+import CustomerLoyalty from './pages/CustomerLoyalty'
 import NewOrder from './pages/NewOrder'
 import Stock from './pages/inventory/Stock'
 import ItemLedger from './pages/inventory/ItemLedger'
@@ -96,6 +97,7 @@ export default function App() {
         <Route path="terminals" element={<Terminals />} />
         <Route path="customers" element={<Customers />} />
         <Route path="customers/:id/credit" element={<CustomerCredit />} />
+        <Route path="customers/:id/loyalty" element={<CustomerLoyalty />} />
         <Route path="email" element={<EmailSettings />} />
         <Route path="inventory/stock" element={<Stock />} />
         <Route path="inventory/items/:id" element={<ItemLedger />} />

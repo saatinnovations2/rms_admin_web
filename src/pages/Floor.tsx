@@ -18,6 +18,8 @@ interface TableStatus {
   amount: number | null
   terminal: string | null
   employee: string | null
+  joinedTo: string | null
+  mergedTables: string[] | null
 }
 
 function minutesSince(since: string | null): string {
@@ -130,6 +132,11 @@ export default function Floor() {
                     <span className="text-2xl font-bold">{t.tableName}</span>
                     <span className="text-xs text-white/80">{minutesSince(t.since)}</span>
                   </div>
+                  {(t.joinedTo || (t.mergedTables?.length ?? 0) > 0) && (
+                    <div className="mt-1 inline-block rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-semibold">
+                      {t.joinedTo ? `Joined with ${t.joinedTo}` : `+ ${t.mergedTables!.join(' + ')}`}
+                    </div>
+                  )}
                   <div className="mt-2 text-sm font-medium">{formatMoney(t.amount ?? 0)}</div>
                   <div className="mt-0.5 truncate text-xs text-white/80">
                     {[t.guests ? `${t.guests} guests` : null, t.terminal, t.employee].filter(Boolean).join(' · ')}

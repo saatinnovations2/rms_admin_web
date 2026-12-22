@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Plus, Search } from 'lucide-react'
 import { api } from '../lib/api'
 import { useLiveConnected } from '../lib/live'
-import { normalizeOrder, type Order, type OrderItem, type Page } from '../lib/types'
+import { normalizeOrder, tablesLabel, type Order, type OrderItem, type Page } from '../lib/types'
 import { formatMoney, formatUtcDateTime } from '../lib/format'
 import { Badge, Card, EmptyState, ErrorBanner, Input, PageHeader, Pagination, Select, Spinner, Table, Td, Th } from '../components/ui'
 import { DateRangePicker, useDateRange, ymd } from '../components/DateRange'
@@ -13,7 +13,18 @@ import { useBranches } from './Branches'
 const PAGE_SIZE = 25
 export const ORDER_TYPE_LABEL: Record<string, string> = { DINEIN: 'Dine-in', TAKEAWAY: 'Takeaway', DELIVERY: 'Delivery' }
 
-export function OrderStatusBadge({ status, billed, cancelled }: { status: string; billed: boolean; cancelled?: boolean }) {
+export function OrderStatusBadge({
+  status,
+  billed,
+  cancelled,
+  mergedInto,
+}: {
+  status: string
+  billed: boolean
+  cancelled?: boolean
+  mergedInto?: number | null
+}) {
+  if (mergedInto) return <Badge tone="slate">Merged into #{mergedInto}</Badge>
   if (cancelled || status === 'VOIDED') return <Badge tone="red">Cancelled</Badge>
   if (billed) return <Badge tone="green">Billed</Badge>
   if (status === 'COMPLETED') return <Badge tone="green">Completed</Badge>
@@ -197,12 +208,12 @@ export default function Orders() {
                       </Td>
                       <Td>{formatUtcDateTime(o.orderPlacedTime)}</Td>
                       <Td>{ORDER_TYPE_LABEL[o.orderType] ?? o.orderType}</Td>
-                      <Td>{o.tableNumber || '—'}</Td>
+                      <Td>{tablesLabel(o) || '—'}</Td>
                       <Td>{o.customerName || '—'}</Td>
                       <Td className="text-right tabular-nums">{o.items.filter((i) => !i.isVoid).reduce((s, i) => s + i.quantity, 0)}</Td>
                       <Td className="text-right font-medium text-slate-900 tabular-nums">{formatMoney(o.total)}</Td>
                       <Td>
-                        <OrderStatusBadge status={o.status} billed={o.isBilled} cancelled={o.isCancelled} />
+                        <OrderStatusBadge status={o.status} billed={o.isBilled} cancelled={o.isCancelled} mergedInto={o.mergedInto} />
                       </Td>
                     </tr>
                     {expanded && (

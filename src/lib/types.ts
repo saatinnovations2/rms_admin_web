@@ -107,6 +107,10 @@ export interface Bill {
   grandTotal: number
   taxAmount: number
   discountAmount: number
+  pointsEarned: number
+  pointsRedeemed: number
+  loyaltyDiscount: number
+  customerId: number | null
   customer: string
   customerPan: string
   customerAddress: string
@@ -130,6 +134,10 @@ export function normalizeBill(r: Raw): Bill {
     grandTotal: num(r.grandTotal),
     taxAmount: num(r.taxAmount),
     discountAmount: num(r.discountAmount),
+    pointsEarned: num(r.pointsEarned),
+    pointsRedeemed: num(r.pointsRedeemed),
+    loyaltyDiscount: num(r.loyaltyDiscount),
+    customerId: r.customerId == null ? null : num(r.customerId),
     customer: str(r.customer),
     customerPan: str(r.customerPan),
     customerAddress: str(r.customerAddress),
@@ -336,6 +344,10 @@ export interface Order {
   employee: string
   customerId: number | null
   invoiceNumber: string
+  /** Tables joined into this order by a merge. */
+  mergedTables: string[]
+  /** This order's items were merged into that order. */
+  mergedInto: number | null
 }
 export function normalizeOrder(r: Raw): Order {
   const items: OrderItem[] = Array.isArray(r.orderDetails)
@@ -384,7 +396,14 @@ export function normalizeOrder(r: Raw): Order {
     employee: str(r.employee),
     customerId: r.customerId == null ? null : num(r.customerId),
     invoiceNumber: str(r.invoiceNumber),
+    mergedTables: Array.isArray(r.mergedTables) ? (r.mergedTables as unknown[]).map(String) : [],
+    mergedInto: r.mergedInto == null ? null : num(r.mergedInto),
   }
+}
+
+/** "T4 + T3" for a merged order, else its table. */
+export function tablesLabel(o: { tableNumber: string; mergedTables: string[] }): string {
+  return [o.tableNumber, ...o.mergedTables].filter(Boolean).join(' + ')
 }
 
 export interface KitchenItem {
