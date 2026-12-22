@@ -10,6 +10,7 @@ import { Button, Card, Chip, ErrorBanner, Input, Select, Spinner } from '../comp
 import { posNow, Stepper } from '../components/ordering'
 import { useToast } from '../components/toast'
 import { useBranches } from './Branches'
+import { usePricing } from '../lib/promo'
 
 interface TableStatus {
   id: number
@@ -39,6 +40,9 @@ export default function NewOrder() {
   const active = useMemo(() => (branches.data ?? []).filter((b) => b.isActive), [branches.data])
 
   const [branchId, setBranchId] = useState<number | null>(params.get('branch') ? Number(params.get('branch')) : null)
+  // Happy hour prices, the same way the POS works them out
+  const pricing = usePricing(branchId)
+  const priceOf = (p: Product) => pricing.price(p)
   const [type, setType] = useState(params.get('type') ?? 'DINEIN')
   const [table, setTable] = useState(params.get('table') ?? '')
   const [guests, setGuests] = useState(2)
@@ -98,7 +102,7 @@ export default function NewOrder() {
     })
   const setLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, n) => (n === i ? { ...l, ...patch } : l)))
   const count = lines.reduce((s, l) => s + l.qty, 0)
-  const total = lines.reduce((s, l) => s + l.qty * l.product.price, 0)
+  const total = lines.reduce((s, l) => s + l.qty * priceOf(l.product), 0)
 
   const missing =
     branchId == null ? 'Choose a branch' : type === 'DINEIN' && !table ? 'Choose a table' : lines.length === 0 ? 'Add items from the menu' : null
@@ -122,7 +126,7 @@ export default function NewOrder() {
           orderItems: lines.map((l) => ({
             productId: l.product.id,
             quantity: l.qty,
-            price: l.product.price,
+            price: priceOf(l.product),
             itemName: l.product.name,
             time,
             employee: name ?? 'Admin',
@@ -185,7 +189,7 @@ export default function NewOrder() {
                     className={`relative rounded-xl p-3 text-left ring-1 transition ${inCart ? 'bg-brand-50 ring-brand-300' : 'bg-white ring-slate-200 hover:bg-slate-50'}`}
                   >
                     <div className="line-clamp-2 text-sm font-medium text-slate-900">{p.name}</div>
-                    <div className="mt-1 text-sm text-slate-600 tabular-nums">{formatMoney(p.price)}</div>
+                    <div className="mt-1 text-sm text-slate-600 tabular-nums">{formatMoney(priceOf(p))}</div>
                     {inCart > 0 && (
                       <span className="absolute top-2 right-2 rounded-full bg-brand-600 px-2 text-xs font-semibold text-white">{inCart}</span>
                     )}
@@ -266,9 +270,9 @@ export default function NewOrder() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium text-slate-900">{l.product.name}</div>
-                      <div className="text-xs text-slate-500 tabular-nums">{formatMoney(l.product.price)} each</div>
+                      <div className="text-xs text-slate-500 tabular-nums">{formatMoney(priceOf(l.product))} each</div>
                     </div>
-                    <div className="text-sm font-medium text-slate-900 tabular-nums">{formatMoney(l.qty * l.product.price)}</div>
+                    <div className="text-sm font-medium text-slate-900 tabular-nums">{formatMoney(l.qty * priceOf(l.product))}</div>
                   </div>
                   <div className="mt-1.5 flex items-center gap-2">
                     <Stepper value={l.qty} min={1} max={99} onChange={(v) => setLine(i, { qty: v })} />

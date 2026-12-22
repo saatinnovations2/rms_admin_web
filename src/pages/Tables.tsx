@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Power, Trash2, Users as UsersIcon } from 'lucide-react'
@@ -56,6 +57,9 @@ export default function Tables() {
         description="Dining tables waiters can pick on the POS."
         actions={
           <>
+            <Link to="/tables/qr" className="inline-flex items-center gap-2 rounded-lg bg-white px-3.5 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50">
+              QR codes
+            </Link>
             <div className="w-44">
             <Select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))} aria-label="Filter by branch">
               <option value="all">All branches</option>

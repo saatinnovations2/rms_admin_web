@@ -27,6 +27,7 @@ export default function SalesLive() {
     pending.current = new Set()
     timer.current = null
     const keys: string[][] = [['orders'], ['order'], ['kitchen']] // Live tables has its own topic
+    if (what.has('guest-order') || what.has('all')) keys.push(['guest-orders'])
     if (what.has('bill') || what.has('all')) keys.push(['bills'], ['bill'], ['stat-day'], ['report'], ['credit'], ['credit-summaries'], ['inv-stock'], ['inv-moves'], ['inv-usage'])
     keys.forEach((queryKey) => void qc.invalidateQueries({ queryKey }))
   }

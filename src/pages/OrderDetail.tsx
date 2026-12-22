@@ -10,6 +10,7 @@ import { Badge, Button, Card, Chip, ConfirmDialog, ErrorBanner, Input, Modal, Pa
 import { useToast } from '../components/toast'
 import { posNow, Stepper } from '../components/ordering'
 import { maxRedeemable, useLoyaltySettings, type LoyaltyBalance } from '../lib/loyalty'
+import { usePricing } from '../lib/promo'
 import { ORDER_TYPE_LABEL, OrderStatusBadge, KitchenBadge } from './Orders'
 
 const VAT_RATE = 0.13
@@ -328,6 +329,7 @@ interface CartLine {
 
 function AddItemsModal({ order, onClose, onDone }: { order: Order; onClose: () => void; onDone: () => void }) {
   const { name } = useAuth()
+  const pricing = usePricing(order.branchId)
   const toast = useToast()
   const [search, setSearch] = useState('')
   const [cart, setCart] = useState<CartLine[]>([])
@@ -343,11 +345,11 @@ function AddItemsModal({ order, onClose, onDone }: { order: Order; onClose: () =
     return (products.data ?? []).filter((p) => !q || p.name.toLowerCase().includes(q) || p.productGroup.toLowerCase().includes(q)).slice(0, 60)
   }, [products.data, search])
 
-  const add = (p: { id: number; name: string; price: number; type: string }) =>
+  const add = (p: { id: number; name: string; price: number; type: string; productGroup: string }) =>
     setCart((c) => {
       const i = c.findIndex((l) => l.productId === p.id)
       if (i >= 0) return c.map((l, n) => (n === i ? { ...l, qty: l.qty + 1 } : l))
-      return [...c, { productId: p.id, name: p.name, price: p.price, type: p.type, qty: 1, note: '' }]
+      return [...c, { productId: p.id, name: p.name, price: pricing.price(p), type: p.type, qty: 1, note: '' }]
     })
   const total = cart.reduce((s, l) => s + l.qty * l.price, 0)
 

@@ -1,18 +1,22 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { Boxes, BookOpenText, CookingPot, ShoppingCart, Truck, Armchair, MonitorSmartphone, BarChart3, ChefHat, ClipboardList, CalendarCheck, Contact, LayoutDashboard, LayoutGrid, LogOut, Mail, Menu, Package, Receipt, Store, Users, X } from 'lucide-react'
+import { Banknote, BadgePercent, Clock, QrCode, UserCheck, Boxes, BookOpenText, CookingPot, ShoppingCart, Truck, Armchair, MonitorSmartphone, BarChart3, ChefHat, ClipboardList, CalendarCheck, Contact, LayoutDashboard, LayoutGrid, LogOut, Mail, Menu, Package, Receipt, Store, Users, X } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import SalesLive from './SalesLive'
+import { GuestOrdersBanner } from '../pages/GuestOrders'
 
 const nav = [
   { section: 'Overview' },
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/reports', label: 'Sales reports', icon: BarChart3 },
+  { to: '/reports', label: 'Sales reports', icon: BarChart3, end: true },
+  { to: '/reports/waiters', label: 'Waiter sales', icon: UserCheck, end: true },
     { to: '/kitchen', label: 'Kitchen performance', icon: ChefHat },
   { section: 'Sales' },
   { to: '/floor', label: 'Live tables', icon: Armchair },
   { to: '/orders', label: 'Orders', icon: ClipboardList },
+  { to: '/guest-orders', label: 'Table orders (QR)', icon: QrCode },
   { to: '/bills', label: 'Bills', icon: Receipt },
+  { to: '/cash', label: 'Cash drawer', icon: Banknote },
   { to: '/end-day', label: 'End of day', icon: CalendarCheck },
   { to: '/customers', label: 'Customers', icon: Contact },
   { section: 'Inventory' },
@@ -23,10 +27,12 @@ const nav = [
   { to: '/inventory/production', label: 'Production', icon: CookingPot },
   { section: 'Setup' },
   { to: '/products', label: 'Products', icon: Package },
+  { to: '/offers', label: 'Happy hours & combos', icon: BadgePercent },
   { to: '/branches', label: 'Branches', icon: Store },
     { to: '/tables', label: 'Tables', icon: LayoutGrid },
   { to: '/terminals', label: 'Terminals', icon: MonitorSmartphone },
   { to: '/users', label: 'Users', icon: Users },
+  { to: '/attendance', label: 'Attendance', icon: Clock },
   { to: '/email', label: 'Email recipients', icon: Mail },
 ] as const
 
@@ -86,7 +92,7 @@ export default function Layout() {
   return (
     <div className="min-h-full">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-60 lg:block">{sidebar}</aside>
+      <aside className="fixed inset-y-0 left-0 hidden w-60 lg:block print:hidden">{sidebar}</aside>
 
       {/* Mobile sidebar */}
       {open && (
@@ -99,8 +105,8 @@ export default function Layout() {
         </div>
       )}
 
-      <div className="lg:pl-60">
-        <header className="sticky top-0 z-30 flex h-14 items-center border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
+      <div className="lg:pl-60 print:pl-0">
+        <header className="sticky top-0 z-30 flex h-14 print:hidden items-center border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
           <button onClick={() => setOpen(true)} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100" aria-label="Open menu">
             <Menu className="size-5" />
           </button>
@@ -109,6 +115,7 @@ export default function Layout() {
         </header>
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <SalesLive />
+          <GuestOrdersBanner />
           <Outlet />
         </main>
       </div>

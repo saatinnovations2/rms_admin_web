@@ -20,6 +20,13 @@ import Terminals from './pages/Terminals'
 import Floor from './pages/Floor'
 import Customers from './pages/Customers'
 import CustomerCredit from './pages/CustomerCredit'
+import Promotions from './pages/Promotions'
+import Attendance from './pages/Attendance'
+import WaiterSales from './pages/WaiterSales'
+import TableQrPage from './pages/TableQr'
+import GuestMenu from './pages/GuestMenu'
+import GuestOrders from './pages/GuestOrders'
+import CashDrawer from './pages/CashDrawer'
 import CustomerLoyalty from './pages/CustomerLoyalty'
 import NewOrder from './pages/NewOrder'
 import Stock from './pages/inventory/Stock'
@@ -57,6 +64,7 @@ export default function App() {
     <Routes>
             <Route path="/login" element={<Login />} />
       <Route path="/platform/login" element={<PlatformLogin />} />
+      <Route path="/m/:token" element={<GuestMenu />} />
       <Route
         path="/platform"
         element={
@@ -85,6 +93,12 @@ export default function App() {
         <Route path="users" element={<Users />} />
         <Route path="bills" element={<Bills />} />
         <Route path="bills/:id" element={<BillDetail />} />
+        <Route path="cash" element={<CashDrawer />} />
+        <Route path="guest-orders" element={<GuestOrders />} />
+        <Route path="offers" element={<Promotions />} />
+        <Route path="attendance" element={<Attendance />} />
+        <Route path="reports/waiters" element={<WaiterSales />} />
+        <Route path="tables/qr" element={<TableQrPage />} />
         <Route path="end-day" element={<EndDay />} />
         <Route path="reports" element={<Reports />} />
         <Route path="floor" element={<Floor />} />
