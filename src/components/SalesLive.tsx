@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLiveTopic } from '../lib/live'
 import { useBranches } from '../pages/Branches'
+import { announceNewOrder, type NewOrderEvent } from './NewOrderPopups'
 
 /**
  * Keeps the admin screens current without asking the server every few seconds.
@@ -16,6 +17,7 @@ import { useBranches } from '../pages/Branches'
 export default function SalesLive() {
   const branches = useBranches()
   const codes = useMemo(() => (branches.data ?? []).map((b) => b.code).filter(Boolean), [branches.data])
+  const names = useMemo(() => new Map((branches.data ?? []).map((b) => [b.code, b.name])), [branches.data])
   const qc = useQueryClient()
   const pending = useRef<Set<string>>(new Set())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -39,23 +41,28 @@ export default function SalesLive() {
   return (
     <>
       {codes.map((code) => (
-        <BranchListener key={code} code={code} onEvent={onEvent} />
+        <BranchListener key={code} code={code} onEvent={onEvent} branchName={codes.length > 1 ? names.get(code) : undefined} />
       ))}
     </>
   )
 }
 
-function BranchListener({ code, onEvent }: { code: string; onEvent: (what: string) => void }) {
+function BranchListener({ code, onEvent, branchName }: { code: string; onEvent: (what: string) => void; branchName?: string }) {
   useLiveTopic(
     `/topic/admin/${code}`,
     (body) => {
-      let what = 'order'
+      let msg: { type?: string; what?: string } & NewOrderEvent = { kind: 'ORDER' }
       try {
-        what = (JSON.parse(body ?? '{}') as { what?: string }).what ?? 'order'
+        msg = JSON.parse(body ?? '{}')
       } catch {
         /* keep default */
       }
-      onEvent(what)
+      // A new order: short pop-up (the list reload comes with the "changed" message)
+      if (msg.type === 'NEW_ORDER') {
+        announceNewOrder({ ...msg, branchName })
+        return
+      }
+      onEvent(msg.what ?? 'order')
     },
     () => onEvent('all'),
   )

@@ -56,7 +56,7 @@ export default function Attendance() {
 
   return (
     <>
-      <PageHeader title="Attendance" description="Staff clock in and out on any POS tablet with their own 4-digit PIN (⋮ → Clock in / out)."
+      <PageHeader title="Attendance" description="Staff clock in and out on any POS device with their own 4-digit PIN (⋮ → Clock in / out)."
         actions={<Button onClick={() => setEditing('new')}><Plus className="size-4" /> Add entry</Button>} />
 
       <Card className="mb-6 p-4">

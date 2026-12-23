@@ -1,3 +1,4 @@
+import { ownOrderIds } from '../components/NewOrderPopups'
 /** Thin wrapper around fetch for the RMS backend. */
 
 export const API_BASE_URL: string =
@@ -117,6 +118,10 @@ export async function api<T>(
       err.message ?? err.error ?? (res.status === 401 ? 'Your session has expired. Please log in again.' : `Request failed (${res.status})`),
       err.code,
     )
+  }
+  // An order made here doesn't need a "new order" pop-up here
+  if (path === '/orders' && (options.method ?? 'GET') === 'POST' && data && typeof data === 'object' && 'id' in data) {
+    ownOrderIds.add(Number((data as { id: unknown }).id))
   }
   return data as T
 }

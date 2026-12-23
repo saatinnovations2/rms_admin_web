@@ -76,7 +76,7 @@ export default function Terminals() {
     <>
       <PageHeader
         title="Terminals"
-        description="Billing devices (POS tablets). Each one is linked once with a pairing code, and can be blocked if it's lost."
+        description="Billing devices (POS phones or tablets). Each one is linked once with a pairing code, and can be blocked if it's lost."
         actions={
           <>
             {data?.max != null && (
@@ -93,11 +93,11 @@ export default function Terminals() {
       />
       <div className="mb-4 rounded-lg bg-white px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200">
         <b className="text-slate-900">T1 is the admin panel.</b> Orders and bills made here are numbered as terminal T1
-        (e.g. bill TML-T1-25), so tablets use T2, T3 and so on.
+        (e.g. bill TML-T1-25), so POS devices use T2, T3 and so on.
       </div>
       {(data?.terminals ?? []).some((t) => t.code.toUpperCase() === 'T1') && (
         <div className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
-          A tablet still uses code T1, so its bills share a number series with the admin panel. Edit it and give it another code (e.g. T5).
+          A POS device still uses code T1, so its bills share a number series with the admin panel. Edit it and give it another code (e.g. T5).
         </div>
       )}
       {q.isLoading ? (
@@ -107,7 +107,7 @@ export default function Terminals() {
       ) : groups.length === 0 ? (
         <Card>
           <EmptyState title="No terminals yet">
-            Add one for each POS tablet, e.g. “Counter 1”. Then enter its pairing code on the tablet after logging in.
+            Add one for each POS device, e.g. “Counter 1”. Then enter its pairing code on the device after logging in.
           </EmptyState>
         </Card>
       ) : (
@@ -207,10 +207,10 @@ export default function Terminals() {
         }
         message={
           confirm?.action === 'block'
-            ? 'The paired tablet can no longer take orders or print bills until you unblock it. Use this if a tablet is lost or stolen.'
+            ? 'The paired device can no longer take orders or print bills until you unblock it. Use this if a device is lost or stolen.'
             : confirm?.action === 'delete'
-              ? 'The tablet is disconnected and the terminal is removed. Past bills keep its name.'
-              : 'The tablet paired now is disconnected straight away, and a new pairing code is created for the replacement device.'
+              ? 'The device is disconnected and the terminal is removed. Past bills keep its name.'
+              : 'The device paired now is disconnected straight away, and a new pairing code is created for the replacement device.'
         }
         confirmLabel={confirm?.action === 'block' ? 'Block' : confirm?.action === 'delete' ? 'Delete' : 'Create new code'}
         danger={confirm?.action !== 'repair'}
@@ -299,9 +299,9 @@ function TerminalForm({
 
 function PairingCode({ terminal, onClose }: { terminal: Terminal; onClose: () => void }) {
   return (
-    <Modal open title={`Pair a tablet with ${terminal.name}`} onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
+    <Modal open title={`Pair a device with ${terminal.name}`} onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
       <ol className="mb-5 list-decimal space-y-1 pl-5 text-sm text-slate-600">
-        <li>Open the POS app on the tablet and log in.</li>
+        <li>Open the POS app on the device and log in.</li>
         <li>When it asks for a pairing code, enter:</li>
       </ol>
       <div className="rounded-xl bg-slate-50 py-6 text-center ring-1 ring-slate-200">
@@ -311,7 +311,7 @@ function PairingCode({ terminal, onClose }: { terminal: Terminal; onClose: () =>
         </div>
       </div>
       <p className="mt-4 text-xs text-slate-500">
-        {terminal.branchName} · {terminal.code}. The tablet will bill for this branch and show “{terminal.code}” on its kitchen tickets.
+        {terminal.branchName} · {terminal.code}. The device will bill for this branch and show “{terminal.code}” on its kitchen tickets.
       </p>
     </Modal>
   )

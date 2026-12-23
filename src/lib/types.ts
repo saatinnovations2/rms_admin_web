@@ -210,6 +210,9 @@ export interface Organization {
   panNumber: string
   fiscalYearStart: string
   fiscalYearEnd: string
+  /** Heading of printed bills (ESTIMATE unless changed) and the line at their bottom. */
+  billTitle?: string | null
+  billFooter?: string | null
   plan?: { name?: string; price?: number; durationInDays?: number; startTime?: string; endTime?: string; active?: boolean } | null
 }
 

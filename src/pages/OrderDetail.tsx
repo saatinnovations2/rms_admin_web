@@ -56,7 +56,7 @@ export default function OrderDetail() {
       api(`/orders/${id}/kitchen`, { method: 'POST', body: v }),
     onSuccess: (_, v) => {
       refresh()
-      toast(v.action === 'done' ? 'Marked as done' : 'Marked as seen')
+      toast(v.action === 'done' ? 'Marked as done' : 'Marked as preparing')
     },
     onError: (e) => toast(e.message, 'error'),
   })
@@ -145,7 +145,7 @@ export default function OrderDetail() {
                   loading={kitchen.isPending && kitchen.variables?.action === 'seen'}
                   onClick={() => kitchen.mutate({ action: 'seen', detailIds: [] })}
                 >
-                  <Eye className="size-4" /> All seen
+                  <Eye className="size-4" /> Mark all preparing
                 </Button>
               )}
               <Button
@@ -187,7 +187,7 @@ export default function OrderDetail() {
                 <Td className="text-right tabular-nums">{formatMoney(i.quantity * i.price)}</Td>
                 <Td className="text-right whitespace-nowrap">
                   {canKitchen && !i.seen && (
-                    <Button variant="ghost" className="px-2" title="Seen by the kitchen" aria-label={`Mark ${i.name} seen`}
+                    <Button variant="ghost" className="px-2" title="Mark preparing (seen by the kitchen)" aria-label={`Mark ${i.name} preparing`}
                       onClick={() => kitchen.mutate({ action: 'seen', detailIds: [i.id] })}>
                       <Eye className="size-4" />
                     </Button>

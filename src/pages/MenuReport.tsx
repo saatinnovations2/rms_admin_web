@@ -77,9 +77,9 @@ export default function MenuReport() {
           <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
             <Stat label="Plates sold" value={t.quantity.toLocaleString()} />
             <Stat label="Sales" value={formatMoney(t.sales)} />
-            <Stat label="Recipe cost" value={formatMoney(t.cost)} sub="dishes with a recipe" />
-            <Stat label="Profit" value={formatMoney(t.profit)} sub={t.averageProfitPerPlate != null ? `${formatMoney(t.averageProfitPerPlate)} a plate on average` : undefined} />
-            <Stat label="Food cost" value={t.foodCostPercent != null ? `${t.foodCostPercent}%` : '—'} sub="of sales, dishes with a recipe" />
+            <Stat label="Recipe cost" value={t.foodCostPercent != null ? formatMoney(t.cost) : 'Unknown'} sub={t.foodCostPercent != null ? 'dishes with a recipe' : 'no dish sold has a recipe cost'} />
+            <Stat label="Profit" value={t.foodCostPercent != null ? formatMoney(t.profit) : 'Unknown'} sub={t.foodCostPercent == null ? 'add recipes to see profit' : t.averageProfitPerPlate != null ? `${formatMoney(t.averageProfitPerPlate)} a plate on average` : undefined} />
+            <Stat label="Food cost" value={t.foodCostPercent != null ? `${t.foodCostPercent}%` : 'Unknown'} sub="of sales, dishes with a recipe" />
           </div>
 
           <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -139,11 +139,11 @@ export default function MenuReport() {
                       {formatMoney(d.sales)}
                       {d.quantity > 0 && <div className="text-xs text-slate-500">{formatMoney(d.averagePrice)} avg</div>}
                     </Td>
-                    <Td className="text-right tabular-nums">{d.unitCost != null ? formatMoney(d.unitCost) : '—'}</Td>
+                    <Td className="text-right tabular-nums">{d.unitCost != null ? formatMoney(d.unitCost) : <span className="text-slate-400">Unknown</span>}</Td>
                     <Td className={`text-right tabular-nums ${d.profitPerPlate != null && d.profitPerPlate < 0 ? 'text-red-700' : ''}`}>
-                      {d.profitPerPlate != null ? formatMoney(d.profitPerPlate) : '—'}
+                      {d.profitPerPlate != null ? formatMoney(d.profitPerPlate) : <span className="text-slate-400">Unknown</span>}
                     </Td>
-                    <Td className="text-right tabular-nums">{d.marginPercent != null ? `${d.marginPercent}%` : '—'}</Td>
+                    <Td className="text-right tabular-nums">{d.marginPercent != null ? `${d.marginPercent}%` : <span className="text-slate-400">Unknown</span>}</Td>
                     <Td>
                       <Badge tone={CATEGORIES[d.category].tone}>{CATEGORIES[d.category].label}</Badge>
                       <div className="mt-0.5 max-w-64 text-xs text-slate-500">{CATEGORIES[d.category].advice}</div>

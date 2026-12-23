@@ -43,6 +43,7 @@ import PurchaseDetail from './pages/inventory/PurchaseDetail'
 import Suppliers from './pages/inventory/Suppliers'
 import SupplierAccount from './pages/inventory/SupplierAccount'
 import EmailSettings from './pages/EmailSettings'
+import Organization from './pages/Organization'
 import { usePlatformAuth } from './platform/auth'
 import PlatformLayout from './platform/PlatformLayout'
 import PlatformLogin from './platform/PlatformLogin'
@@ -123,6 +124,7 @@ export default function App() {
         <Route path="customers/:id/credit" element={<CustomerCredit />} />
         <Route path="customers/:id/loyalty" element={<CustomerLoyalty />} />
         <Route path="email" element={<EmailSettings />} />
+        <Route path="organization" element={<Organization />} />
         <Route path="inventory/stock" element={<Stock />} />
         <Route path="inventory/items/:id" element={<ItemLedger />} />
         <Route path="inventory/recipes" element={<Recipes />} />

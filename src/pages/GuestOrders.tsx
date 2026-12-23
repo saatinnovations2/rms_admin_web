@@ -61,7 +61,7 @@ export default function GuestOrders() {
       {q.isLoading ? <Spinner /> : q.error ? <ErrorBanner error={q.error} onRetry={() => q.refetch()} /> : (
         <>
           {waiting.length === 0 ? (
-            <Card><EmptyState title="Nothing waiting">New table orders appear here and on every POS tablet.</EmptyState></Card>
+            <Card><EmptyState title="Nothing waiting">New table orders appear here and on every POS device.</EmptyState></Card>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {waiting.map((g) => (

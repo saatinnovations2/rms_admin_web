@@ -8,6 +8,8 @@ import { normalizeBill } from '../lib/types'
 import { formatMoney, formatUtcDateTime } from '../lib/format'
 import { Badge, Button, Card, ErrorBanner, Field, Modal, PageHeader, Spinner, Table, Td, Th } from '../components/ui'
 import { useToast } from '../components/toast'
+import { BillPrint } from '../components/BillPrint'
+import { useOrganization } from './Dashboard'
 
 export default function BillDetail() {
   const { id } = useParams()
@@ -16,6 +18,7 @@ export default function BillDetail() {
   const { name } = useAuth()
   const [voiding, setVoiding] = useState(false)
   const [reason, setReason] = useState('')
+  const org = useOrganization()
 
   const bill = useQuery({
     queryKey: ['bill', id],
@@ -38,6 +41,22 @@ export default function BillDetail() {
 
   return (
     <>
+      {/* Printed: the bill in the IRD layout (heading from the Organization page) */}
+      <div className="hidden print:block">
+        <BillPrint
+          bill={b}
+          printedBy={name}
+          org={{
+            name: org.data?.name || b.organizationName,
+            address: org.data?.address || b.organizationAddress,
+            contactNumber: org.data?.contactNumber,
+            panNumber: org.data?.panNumber || b.organizationPan,
+            billTitle: org.data?.billTitle,
+            billFooter: org.data?.billFooter,
+          }}
+        />
+      </div>
+      <div className="print:hidden">
       <Link to="/bills" className="mb-4 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 print:hidden">
         <ArrowLeft className="size-4" /> All bills
       </Link>
@@ -130,6 +149,8 @@ export default function BillDetail() {
           {b.customerPan && <Info label="Customer PAN" value={b.customerPan} />}
           {b.customerAddress && <Info label="Customer address" value={b.customerAddress} />}
         </Card>
+      </div>
+
       </div>
 
       <Modal

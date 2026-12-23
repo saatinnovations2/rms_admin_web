@@ -55,7 +55,7 @@ export default function CashDrawer() {
         {list.isLoading ? <Spinner /> : list.error ? (
           <div className="p-4"><ErrorBanner error={list.error} onRetry={() => list.refetch()} /></div>
         ) : rows.length === 0 ? (
-          <EmptyState title="No drawer shifts in this period">Tablets open their drawer from the POS menu (⋮ → Cash drawer).</EmptyState>
+          <EmptyState title="No drawer shifts in this period">Devices open their drawer from the POS menu (⋮ → Cash drawer).</EmptyState>
         ) : (
           <Table head={<>
             <Th>Terminal</Th><Th>Opened</Th><Th>Closed</Th>
@@ -296,7 +296,7 @@ function ShiftModal({ id, onClose }: { id: number; onClose: () => void }) {
         <div className="space-y-4 text-sm">
           {s.status === 'OPEN' && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">
-              Still open. Normally the tablet closes it; close it here only if the tablet can't (e.g. it broke).
+              Still open. Normally the POS device closes it; close it here only if the device can't (e.g. it broke).
             </p>
           )}
           <div className="space-y-1 rounded-lg bg-slate-50 p-3">
