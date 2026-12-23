@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { seatsAt } from '../components/ordering'
 import { api } from '../lib/api'
 import { useLiveConnected, useLiveTopic } from '../lib/live'
 import { formatMoney } from '../lib/format'
@@ -43,10 +44,10 @@ export default function Floor() {
   const status = useQuery({
     queryKey: ['table-status', branchId],
     enabled: branchId != null,
-    // The server pushes "tables changed" over the websocket; only while that connection
-    // is down does the page check again by itself (once a minute).
-    refetchInterval: live ? false : 60_000,
-    refetchOnWindowFocus: false,
+    // The server pushes "tables changed" over the websocket. As a safety net the page also
+    // checks once a minute (every 20 s while the connection is down).
+    refetchInterval: live ? 60_000 : 20_000, // safety net even while live
+    refetchOnWindowFocus: true, // back on this tab: check at once
     queryFn: () => api<TableStatus[]>(`/tables/status/${branchId}`),
   })
   useLiveTopic(
@@ -72,7 +73,7 @@ export default function Floor() {
         actions={
           <span className="inline-flex items-center gap-2 text-sm text-slate-600">
             <span className={`size-2.5 rounded-full ${live ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-            {live ? 'Live' : 'Reconnecting… (checking every minute)'}
+            {live ? 'Live' : 'Reconnecting… (checking every 20 s)'}
           </span>
         }
       />
@@ -141,6 +142,14 @@ export default function Floor() {
                   <div className="mt-0.5 truncate text-xs text-white/80">
                     {[t.guests ? `${t.guests} guests` : null, t.terminal, t.employee].filter(Boolean).join(' · ')}
                   </div>
+                  {(() => {
+                    const seats = seatsAt(tables, t.tableName)
+                    return t.guests && seats != null && t.guests > seats ? (
+                      <div className="mt-1 inline-flex items-center gap-1 rounded bg-amber-300 px-1.5 py-0.5 text-[11px] font-semibold text-amber-950">
+                        {t.guests} guests, {seats} seats
+                      </div>
+                    ) : null
+                  })()}
                 </Link>
               ) : (
                 <Link

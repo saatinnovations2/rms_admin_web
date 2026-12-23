@@ -120,6 +120,11 @@ export interface Bill {
   organizationAddress: string
   organizationPan: string
   isVoid: boolean
+  payments: { mode: string; amount: number }[]
+  creditAmount: number
+  voidReason: string | null
+  voidedBy: string | null
+  voidedAt: string | null
   items: BillItem[]
 }
 export function normalizeBill(r: Raw): Bill {
@@ -147,6 +152,11 @@ export function normalizeBill(r: Raw): Bill {
     organizationAddress: str(r.organizationAddress),
     organizationPan: str(r.organizationPan),
     isVoid: bool(r, 'isVoid', 'void'),
+    payments: Array.isArray(r.payments) ? (r.payments as Raw[]).map((p) => ({ mode: str(p.mode), amount: num(p.amount) })) : [],
+    creditAmount: num(r.creditAmount),
+    voidReason: r.voidReason == null ? null : str(r.voidReason),
+    voidedBy: r.voidedBy == null ? null : str(r.voidedBy),
+    voidedAt: r.voidedAt == null ? null : str(r.voidedAt),
     items: Array.isArray(r.items)
       ? (r.items as Raw[]).map((i) => ({
           itemName: str(i.itemName),
@@ -344,6 +354,8 @@ export interface Order {
   employee: string
   customerId: number | null
   invoiceNumber: string
+  /** Some items are on bills already (split bill); the rest is still to be billed. */
+  partBilled: boolean
   /** Tables joined into this order by a merge. */
   mergedTables: string[]
   /** This order's items were merged into that order. */
@@ -396,6 +408,7 @@ export function normalizeOrder(r: Raw): Order {
     employee: str(r.employee),
     customerId: r.customerId == null ? null : num(r.customerId),
     invoiceNumber: str(r.invoiceNumber),
+    partBilled: bool(r, 'partBilled', 'isPartBilled'),
     mergedTables: Array.isArray(r.mergedTables) ? (r.mergedTables as unknown[]).map(String) : [],
     mergedInto: r.mergedInto == null ? null : num(r.mergedInto),
   }
@@ -423,6 +436,10 @@ export interface KitchenItem {
   branchName: string
   terminal: string
   startTime: string // UTC
+  /** Full ticket number, e.g. "KOT KTM-T2-1". */
+  ticket?: string | null
+  orderId?: number | null
+  tableNumber?: string | null
 }
 
 // ---------------------------------------------------------------- credit

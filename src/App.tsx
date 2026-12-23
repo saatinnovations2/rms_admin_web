@@ -23,6 +23,10 @@ import CustomerCredit from './pages/CustomerCredit'
 import Promotions from './pages/Promotions'
 import Attendance from './pages/Attendance'
 import WaiterSales from './pages/WaiterSales'
+import MenuReport from './pages/MenuReport'
+import Payroll from './pages/Payroll'
+import Subscription from './pages/Subscription'
+import PayrollRun from './pages/PayrollRun'
 import TableQrPage from './pages/TableQr'
 import GuestMenu from './pages/GuestMenu'
 import GuestOrders from './pages/GuestOrders'
@@ -47,6 +51,7 @@ import PlatformRestaurants from './platform/Restaurants'
 import RegisterRestaurant from './platform/RegisterRestaurant'
 import PlatformRestaurantDetail from './platform/RestaurantDetail'
 import PlatformPlans from './platform/Plans'
+import PlatformBilling from './platform/Billing'
 import PlatformAccount from './platform/Account'
 
 function RequirePlatform({ children }: { children: ReactElement }) {
@@ -78,6 +83,7 @@ export default function App() {
         <Route path="restaurants/new" element={<RegisterRestaurant />} />
         <Route path="restaurants/:id" element={<PlatformRestaurantDetail />} />
         <Route path="plans" element={<PlatformPlans />} />
+        <Route path="billing" element={<PlatformBilling />} />
         <Route path="account" element={<PlatformAccount />} />
         <Route path="*" element={<NotFound />} />
       </Route>
@@ -98,6 +104,10 @@ export default function App() {
         <Route path="offers" element={<Promotions />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="reports/waiters" element={<WaiterSales />} />
+        <Route path="reports/menu" element={<MenuReport />} />
+        <Route path="payroll" element={<Payroll />} />
+        <Route path="subscription" element={<Subscription />} />
+        <Route path="payroll/:id" element={<PayrollRun />} />
         <Route path="tables/qr" element={<TableQrPage />} />
         <Route path="end-day" element={<EndDay />} />
         <Route path="reports" element={<Reports />} />

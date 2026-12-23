@@ -7,6 +7,7 @@ import { formatMoney } from '../lib/format'
 import { Badge, Button, Card, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td, Th } from '../components/ui'
 import { useToast } from '../components/toast'
 import type { Plan, PlatformUser, RestaurantDetail as Detail } from './types'
+import { RestaurantInvoices } from './Billing'
 import { StatusBadge, USER_TYPE_LABEL, Usage, formatDate, generatePassword } from './common'
 
 export default function RestaurantDetail() {
@@ -185,6 +186,8 @@ export default function RestaurantDetail() {
           ))}
         </Table>
       </Card>
+
+      <RestaurantInvoices restaurantId={r.id} restaurantName={r.name} address={r.address} />
 
       {modal === 'edit' && <EditDetails detail={d} onClose={() => setModal(null)} onSaved={(x) => (refresh(x), setModal(null), toast('Details saved'))} />}
       {modal === 'plan' && <ChangePlan detail={d} onClose={() => setModal(null)} onSaved={(x) => (refresh(x), setModal(null), toast('Subscription updated'))} />}

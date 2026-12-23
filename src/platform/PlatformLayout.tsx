@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { CreditCard, LayoutDashboard, LogOut, Menu, Store, UserCog, X } from 'lucide-react'
+import { Receipt, CreditCard, LayoutDashboard, LogOut, Menu, Store, UserCog, X } from 'lucide-react'
 import { usePlatformAuth } from './auth'
 
 const nav = [
   { to: '/platform', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/platform/restaurants', label: 'Restaurants', icon: Store },
   { to: '/platform/plans', label: 'Plans', icon: CreditCard },
+  { to: '/platform/billing', label: 'Billing', icon: Receipt },
   { to: '/platform/account', label: 'My account', icon: UserCog },
 ]
 

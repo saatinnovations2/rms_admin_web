@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { Banknote, BadgePercent, Clock, QrCode, UserCheck, Boxes, BookOpenText, CookingPot, ShoppingCart, Truck, Armchair, MonitorSmartphone, BarChart3, ChefHat, ClipboardList, CalendarCheck, Contact, LayoutDashboard, LayoutGrid, LogOut, Mail, Menu, Package, Receipt, Store, Users, X } from 'lucide-react'
+import { CreditCard, Wallet, UtensilsCrossed, Banknote, BadgePercent, Clock, QrCode, UserCheck, Boxes, BookOpenText, CookingPot, ShoppingCart, Truck, Armchair, MonitorSmartphone, BarChart3, ChefHat, ClipboardList, CalendarCheck, Contact, LayoutDashboard, LayoutGrid, LogOut, Mail, Menu, Package, Receipt, Store, Users, X } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import SalesLive from './SalesLive'
 import { GuestOrdersBanner } from '../pages/GuestOrders'
+import { SubscriptionBanner } from '../pages/Subscription'
 
 const nav = [
   { section: 'Overview' },
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/reports', label: 'Sales reports', icon: BarChart3, end: true },
   { to: '/reports/waiters', label: 'Waiter sales', icon: UserCheck, end: true },
+  { to: '/reports/menu', label: 'Menu report', icon: UtensilsCrossed, end: true },
     { to: '/kitchen', label: 'Kitchen performance', icon: ChefHat },
   { section: 'Sales' },
   { to: '/floor', label: 'Live tables', icon: Armchair },
@@ -33,7 +35,9 @@ const nav = [
   { to: '/terminals', label: 'Terminals', icon: MonitorSmartphone },
   { to: '/users', label: 'Users', icon: Users },
   { to: '/attendance', label: 'Attendance', icon: Clock },
+  { to: '/payroll', label: 'Payroll', icon: Wallet },
   { to: '/email', label: 'Email recipients', icon: Mail },
+  { to: '/subscription', label: 'Subscription', icon: CreditCard },
 ] as const
 
 export default function Layout() {
@@ -115,6 +119,7 @@ export default function Layout() {
         </header>
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <SalesLive />
+          <SubscriptionBanner />
           <GuestOrdersBanner />
           <Outlet />
         </main>

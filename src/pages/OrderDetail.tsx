@@ -6,9 +6,9 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { normalizeCustomer, normalizeOrder, normalizeProduct, tablesLabel, type Order, type OrderItem, type Page } from '../lib/types'
 import { formatMoney, formatUtcDateTime } from '../lib/format'
-import { Badge, Button, Card, Chip, ConfirmDialog, ErrorBanner, Input, Modal, PageHeader, Spinner, Table, Td, Th } from '../components/ui'
+import { Badge, Button, Card, Chip, ConfirmDialog, ErrorBanner, Input, Modal, PageHeader, Select, Spinner, Table, Td, Th } from '../components/ui'
 import { useToast } from '../components/toast'
-import { posNow, Stepper } from '../components/ordering'
+import { CapacityWarning, posNow, seatsAt, Stepper } from '../components/ordering'
 import { maxRedeemable, useLoyaltySettings, type LoyaltyBalance } from '../lib/loyalty'
 import { usePricing } from '../lib/promo'
 import { ORDER_TYPE_LABEL, OrderStatusBadge, KitchenBadge } from './Orders'
@@ -106,6 +106,7 @@ export default function OrderDetail() {
               </Link>
             )}
             {o.invoiceNumber && <Badge tone="slate">Bill {o.invoiceNumber}</Badge>}
+            {o.partBilled && <Badge tone="amber">Part billed</Badge>}
             {open && (
               <>
                 {dineIn && (
@@ -125,7 +126,7 @@ export default function OrderDetail() {
                   <Ban className="size-4 text-red-600" /> Cancel order
                 </Button>
                 <Button onClick={() => setBilling(true)} disabled={liveItems.length === 0}>
-                  <Receipt className="size-4" /> Bill
+                  <Receipt className="size-4" /> {o.partBilled ? 'Bill the rest' : 'Bill'}
                 </Button>
               </>
             )}
@@ -588,6 +589,7 @@ function MoveModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
         <Group label="Guests">
           <Stepper value={guests} min={1} max={99} onChange={setGuests} />
         </Group>
+        <CapacityWarning guests={guests} seats={seatsAt(tables.data ?? [], table)} table={table} />
       </div>
     </Modal>
   )
@@ -595,9 +597,36 @@ function MoveModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
 
 // ---------------------------------------------------------------- bill
 
+/** What is left to bill on an order, and its bills so far (split bill). */
+interface Unbilled {
+  orderId: number
+  billed: boolean
+  bills: { id: number; invoiceNumber: string | null; grandTotal: number; paymentMode: string; isVoid: boolean }[]
+  items: { productId: number; itemName: string; type: string | null; price: number; quantity: number }[]
+  remainingSubtotal: number
+}
+type BillLine = { key: string; name: string; productId: number; productType: string | null; price: number; quantity: number }
+
 function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => void; onDone: () => void }) {
   const toast = useToast()
   const navigate = useNavigate()
+  // Split bill: what is still unbilled, and the part bills made so far
+  const unbilled = useQuery({
+    queryKey: ['unbilled', order.id],
+    queryFn: () => api<Unbilled>(`/orders/${order.id}/unbilled`),
+  })
+  const parts = (unbilled.data?.bills ?? []).filter((b) => !b.isVoid)
+  const hasParts = order.partBilled || parts.length > 0
+  const [split, setSplit] = useState(false)
+  const [pick, setPick] = useState<Record<string, number>>({})
+  const left: BillLine[] = (unbilled.data?.items ?? []).map((l) => ({
+    key: `${l.productId}|${l.price}`,
+    name: l.itemName,
+    productId: l.productId,
+    productType: l.type,
+    price: l.price,
+    quantity: l.quantity,
+  }))
   const [payment, setPayment] = useState('Cash')
   const [discountPct, setDiscountPct] = useState(0)
   const [customerId, setCustomerId] = useState<number | null>(order.customerId)
@@ -609,7 +638,13 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
         .map(normalizeCustomer)
         .filter((c) => c.isActive),
   })
-  const lines = order.items.filter((i) => !i.isVoid && i.quantity > 0)
+  const lines: BillLine[] = split
+    ? left.map((l) => ({ ...l, quantity: Math.min(pick[l.key] ?? 0, l.quantity) })).filter((l) => l.quantity > 0)
+    : hasParts
+      ? left // the rest of a part-billed order
+      : order.items
+          .filter((i) => !i.isVoid && i.quantity > 0)
+          .map((i) => ({ key: String(i.id), name: i.name, productId: i.productId, productType: i.productType ?? null, price: i.price, quantity: i.quantity }))
   const subtotal = lines.reduce((s, i) => s + i.quantity * i.price, 0)
   // Same arithmetic as the POS bill
   const vat = subtotal * VAT_RATE
@@ -628,7 +663,15 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
   const points = customerId != null && loyaltyOn ? Math.min(usePoints, maxPoints) : 0
   const pointsValue = balance.data ? Math.round(points * balance.data.settings.pointValue * 100) / 100 : 0
   const total = beforePoints - pointsValue
-  const needsCustomer = payment === 'Credit' || payment === 'Complimentary'
+  // Mixed / partial payment: several parts adding up to the total; a Credit part is owed by the customer
+  const [splitPay, setSplitPay] = useState(false)
+  const [payParts, setPayParts] = useState<{ mode: string; amount: string }[]>([{ mode: 'Cash', amount: '' }, { mode: 'Mobile Payment', amount: '' }])
+  const partsSum = payParts.reduce((s, p) => s + (Number(p.amount) || 0), 0)
+  const unassigned = Math.round((total - partsSum) * 100) / 100
+  const creditPart = payParts.filter((p) => p.mode === 'Credit').reduce((s, p) => s + (Number(p.amount) || 0), 0)
+  const partsOk = !splitPay || (Math.abs(unassigned) < 0.01 && payParts.every((p) => Number(p.amount) > 0))
+  const setPart = (i: number, v: Partial<{ mode: string; amount: string }>) => setPayParts((ps) => ps.map((p, j) => (j === i ? { ...p, ...v } : p)))
+  const needsCustomer = splitPay ? creditPart > 0 : payment === 'Credit' || payment === 'Complimentary'
   const customer = (customers.data ?? []).find((c) => c.id === customerId) ?? null
   const matches = (customers.data ?? [])
     .filter((c) => {
@@ -639,7 +682,7 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
 
   const save = useMutation({
     mutationFn: () =>
-      api<{ id?: number; invoiceNumber?: string }>('/bills', {
+      api<{ id?: number; invoiceNumber?: string; orderFullyBilled?: boolean | null }>('/bills', {
         method: 'POST',
         body: {
           branch: order.branchId,
@@ -647,7 +690,7 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
           terminal: 'T1', // bills made in the admin panel use terminal T1
           billingDateTime: posNow(),
           customerId,
-          paymentMode: payment,
+          paymentMode: splitPay ? payParts[0]?.mode ?? 'Cash' : payment,
           totalAmount: Number(subtotal.toFixed(2)),
           taxAmount: Number(vat.toFixed(2)),
           // Loyalty value is part of the discount, and sent on its own so the server can check it
@@ -656,6 +699,8 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
           loyaltyDiscount: pointsValue,
           grandTotal: Number(total.toFixed(2)),
           printCount: 0,
+          split: split || hasParts,
+          payments: splitPay ? payParts.filter((p) => Number(p.amount) > 0).map((p) => ({ mode: p.mode, amount: Number(Number(p.amount).toFixed(2)) })) : null,
           billItemRequestList: lines.map((i) => ({
             itemName: i.name,
             quantity: i.quantity,
@@ -667,10 +712,18 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
       }),
     onSuccess: (res) => {
       onDone()
+      if (res?.orderFullyBilled === false) {
+        // A part of a split bill: stay here for the next part
+        toast(`Bill ${res.invoiceNumber ?? ''} saved · ${formatMoney(total)} ${payment}. Choose the items for the next bill.`)
+        setPick({})
+        setUsePoints(0)
+        void unbilled.refetch()
+        return
+      }
       // Straight to the bill, where it can be printed
       if (res?.id) navigate(`/bills/${res.id}`)
       onClose()
-      toast(`Bill ${res?.invoiceNumber ?? ''} saved · ${formatMoney(total)} ${payment}${points ? ` · ${points} points used` : ''}`)
+      toast(`Bill ${res?.invoiceNumber ?? ''} saved · ${formatMoney(total)} ${splitPay ? 'split payment' : payment}${points ? ` · ${points} points used` : ''}`)
     },
   })
 
@@ -682,7 +735,7 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button loading={save.isPending} disabled={needsCustomer && !customerId} onClick={() => save.mutate()}>
+          <Button loading={save.isPending} disabled={(needsCustomer && !customerId) || lines.length === 0 || unbilled.isLoading || !partsOk} onClick={() => save.mutate()}>
             Charge {formatMoney(total)}
           </Button>
         </>
@@ -690,12 +743,111 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
     >
       <div className="space-y-4">
         {save.error && <ErrorBanner error={save.error} />}
+        {unbilled.error && <ErrorBanner error={unbilled.error} onRetry={() => unbilled.refetch()} />}
+        {parts.length > 0 && (
+          <Group label="Bills so far">
+            <div className="divide-y divide-slate-100 rounded-lg text-sm ring-1 ring-slate-200">
+              {parts.map((b) => (
+                <div key={b.id} className="flex items-center justify-between px-3 py-2">
+                  <span>
+                    <b className="text-slate-900">{b.invoiceNumber ?? `#${b.id}`}</b>
+                    <span className="text-slate-500"> · {b.paymentMode}</span>
+                  </span>
+                  <span className="flex items-center gap-3">
+                    <span className="tabular-nums">{formatMoney(b.grandTotal)}</span>
+                    <Link to={`/bills/${b.id}`} target="_blank" className="font-medium text-brand-700 hover:underline">Print</Link>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Group>
+        )}
+        <Group label="How to bill">
+          <div className="flex flex-wrap gap-2">
+            <Chip selected={!split} onClick={() => setSplit(false)}>{hasParts ? 'Everything left' : 'One bill'}</Chip>
+            <Chip selected={split} onClick={() => setSplit(true)}>Split by item</Chip>
+          </div>
+        </Group>
+        {split && (
+          <Group label="Items on this bill">
+            {unbilled.isLoading ? (
+              <Spinner />
+            ) : (
+              <div className="rounded-lg ring-1 ring-slate-200">
+                <div className="divide-y divide-slate-100">
+                  {left.map((l) => {
+                    const q = Math.min(pick[l.key] ?? 0, l.quantity)
+                    return (
+                      <div key={l.key} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-slate-900">{l.name}</div>
+                          <div className="text-xs text-slate-500">{formatMoney(l.price)} · {l.quantity} left</div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Stepper value={q} min={0} max={l.quantity} onChange={(v) => setPick((p) => ({ ...p, [l.key]: v }))} />
+                          <Button variant="ghost" className="px-2 text-xs" onClick={() => setPick((p) => ({ ...p, [l.key]: q === l.quantity ? 0 : l.quantity }))}>
+                            {q === l.quantity ? 'None' : 'All'}
+                          </Button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="flex justify-between border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+                  <span>Pick the items this guest pays for. The order stays open until everything is billed.</span>
+                  <button className="font-medium text-brand-700 hover:underline" onClick={() => setPick(Object.fromEntries(left.map((l) => [l.key, l.quantity])))}>
+                    Select all
+                  </button>
+                </div>
+              </div>
+            )}
+          </Group>
+        )}
         <Group label="Payment">
           <div className="flex flex-wrap gap-2">
             {PAYMENT_MODES.map((m) => (
-              <Chip key={m} selected={payment === m} onClick={() => setPayment(m)}>{m}</Chip>
+              <Chip key={m} selected={!splitPay && payment === m} onClick={() => { setSplitPay(false); setPayment(m) }}>{m}</Chip>
             ))}
+            <Chip selected={splitPay} onClick={() => setSplitPay(true)}>Split payment</Chip>
           </div>
+          {splitPay && (
+            <div className="mt-3 space-y-2 rounded-lg bg-slate-50 p-3">
+              {payParts.map((p, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <Select value={p.mode} onChange={(e) => setPart(i, { mode: e.target.value })} aria-label={`Payment ${i + 1} method`} className="flex-1">
+                    {PAYMENT_MODES.filter((m) => m !== 'Complimentary').map((m) => (
+                      <option key={m} value={m}>{m === 'Credit' ? 'Pay later (customer credit)' : m}</option>
+                    ))}
+                  </Select>
+                  <Input type="number" min={0} step="0.01" value={p.amount} placeholder="0" onChange={(e) => setPart(i, { amount: e.target.value })}
+                    className="w-32 text-right" aria-label={`Payment ${i + 1} amount`} />
+                  <Button variant="ghost" className="px-2" aria-label="Fill the rest" title="Fill the rest" disabled={unassigned <= 0}
+                    onClick={() => setPart(i, { amount: String(Math.round(((Number(p.amount) || 0) + unassigned) * 100) / 100) })}>Rest</Button>
+                  {payParts.length > 1 && (
+                    <Button variant="ghost" className="px-2" aria-label="Remove payment" onClick={() => setPayParts((ps) => ps.filter((_, j) => j !== i))}><X className="size-4" /></Button>
+                  )}
+                </div>
+              ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <button className="font-medium text-brand-700 hover:underline" onClick={() => setPayParts((ps) => [...ps, { mode: 'Credit Card', amount: '' }])}>+ Another method</button>
+                {Math.abs(unassigned) < 0.01 ? (
+                  <span className="text-emerald-700">Adds up to {formatMoney(total)}</span>
+                ) : unassigned > 0 ? (
+                  <span className="flex items-center gap-2 text-amber-700">
+                    {formatMoney(unassigned)} not assigned
+                    <button className="font-medium text-brand-700 underline" onClick={() => setPayParts((ps) => [...ps, { mode: 'Credit', amount: String(unassigned) }])}>
+                      Rest on credit
+                    </button>
+                  </span>
+                ) : (
+                  <span className="text-red-700">{formatMoney(-unassigned)} too much</span>
+                )}
+              </div>
+              {creditPart > 0 && (
+                <p className="text-xs text-slate-600">{formatMoney(creditPart)} is owed by the customer and shows on their credit account until paid.</p>
+              )}
+            </div>
+          )}
         </Group>
         <Group label="Discount">
           <div className="flex flex-wrap gap-2">

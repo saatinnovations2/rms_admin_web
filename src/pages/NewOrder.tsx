@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth'
 import { normalizeCustomer, normalizeOrder, normalizeProduct, type Customer, type Page, type Product } from '../lib/types'
 import { formatMoney } from '../lib/format'
 import { Button, Card, Chip, ErrorBanner, Input, Select, Spinner } from '../components/ui'
-import { posNow, Stepper } from '../components/ordering'
+import { CapacityWarning, posNow, seatsAt, Stepper } from '../components/ordering'
 import { useToast } from '../components/toast'
 import { useBranches } from './Branches'
 import { usePricing } from '../lib/promo'
@@ -233,6 +233,7 @@ export default function NewOrder() {
                 </div>
               </div>
             )}
+            {type === 'DINEIN' && table && <CapacityWarning guests={guests} seats={seatsAt(tables.data ?? [], table)} table={table} />}
             <div className="relative">
               {customer ? (
                 <div className="flex items-center justify-between rounded-lg px-3 py-2 text-sm ring-1 ring-slate-200">

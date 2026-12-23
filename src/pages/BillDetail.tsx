@@ -58,7 +58,16 @@ export default function BillDetail() {
         }
       />
       {b.isVoid && (
-        <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">This bill has been voided.</div>
+        <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
+          <div className="font-medium">This bill has been voided.</div>
+          {(b.voidReason || b.voidedBy) && (
+            <div className="mt-1">
+              {b.voidReason && <>Reason: <b>{b.voidReason}</b></>}
+              {b.voidedBy && <> · by {b.voidedBy}</>}
+              {b.voidedAt && <> · {formatUtcDateTime(b.voidedAt)}</>}
+            </div>
+          )}
+        </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -98,7 +107,10 @@ export default function BillDetail() {
         </Card>
         <Card className="space-y-4 p-5 text-sm">
           <Info label="Status" value={b.isVoid ? <Badge tone="red">Void</Badge> : <Badge tone="green">Paid</Badge>} />
-          <Info label="Payment mode" value={b.paymentMode || '—'} />
+          <Info label="Payment mode" value={b.payments.length > 1
+            ? <span className="text-right">{b.payments.map((p) => <span key={p.mode} className="block">{p.mode === 'Credit' ? 'Credit (owed)' : p.mode} {formatMoney(p.amount)}</span>)}</span>
+            : b.paymentMode || '—'} />
+          {b.creditAmount > 0 && b.payments.length > 1 && <Info label="Owed by customer" value={<b className="text-amber-700">{formatMoney(b.creditAmount)}</b>} />}
           {(b.pointsEarned > 0 || b.pointsRedeemed > 0) && (
             <Info
               label="Loyalty points"

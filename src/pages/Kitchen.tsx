@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useLiveConnected } from '../lib/live'
 import type { KitchenItem } from '../lib/types'
@@ -41,8 +42,10 @@ export default function Kitchen() {
     }
     const dishes = [...byDish.values()].map((d) => ({ ...d, avg: d.total / d.count })).sort((a, b) => b.avg - a.avg)
     return {
-      total: rows.length,
-      pending: rows.filter((r) => !r.completeStatus).length,
+      // Units (2 × momo = 2), not ticket lines
+      total: rows.reduce((s, r) => s + (r.quantity || 0), 0),
+      lines: rows.length,
+      pending: rows.filter((r) => !r.completeStatus).reduce((s, r) => s + (r.quantity || 0), 0),
       done: done.length,
       avgPrep,
       onTimePct: timed.length ? Math.round(((timed.length - late.length) / timed.length) * 100) : null,
@@ -68,8 +71,8 @@ export default function Kitchen() {
       ) : (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Kpi label="Items sent" value={String(stats.total)} />
-            <Kpi label="Still being prepared" value={String(stats.pending)} />
+            <Kpi label="Items sent" value={String(stats.total)} hint={`Plates/drinks, on ${stats.lines} ticket line${stats.lines === 1 ? '' : 's'}`} />
+            <Kpi label="Still being prepared" value={String(stats.pending)} hint="Plates/drinks" />
             <Kpi label="Average prep time" value={humanDuration(stats.avgPrep)} />
             <Kpi label="On time" value={stats.onTimePct === null ? '—' : `${stats.onTimePct}%`} hint={stats.onTimePct === null ? 'Set prep times on products' : undefined} />
           </div>
@@ -127,7 +130,14 @@ export default function Kitchen() {
                 return (
                   <tr key={r.id}>
                     <Td>{formatUtcDateTime(r.startTime)}</Td>
-                    <Td className="text-xs">{r.kotId ? `KOT ${r.kotId}` : r.botId ? `BOT ${r.botId}` : '—'}</Td>
+                    <Td className="text-xs whitespace-nowrap">
+                      {r.ticket ?? (r.kotId ? `KOT ${r.terminal ? `${r.terminal}-` : ''}${r.kotId}` : r.botId ? `BOT ${r.terminal ? `${r.terminal}-` : ''}${r.botId}` : '—')}
+                      {r.orderId != null && (
+                        <Link to={`/orders/${r.orderId}`} className="block text-slate-500 hover:underline">
+                          #{r.orderId}{r.tableNumber ? ` · ${r.tableNumber}` : ''}
+                        </Link>
+                      )}
+                    </Td>
                     <Td className="font-medium text-slate-900">{r.itemName}</Td>
                     <Td className="text-right tabular-nums">{r.quantity}</Td>
                     <Td>{r.employee || '—'}</Td>
