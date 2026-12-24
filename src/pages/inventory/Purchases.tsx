@@ -6,13 +6,14 @@ import { api } from '../../lib/api'
 import { useBranchPick, useSuppliers, type Purchase } from '../../lib/inventory'
 import { formatMoney } from '../../lib/format'
 import { Badge, Card, EmptyState, ErrorBanner, PageHeader, Select, Spinner, Table, Td, Th } from '../../components/ui'
+import { useBranchScope } from '../../lib/branchScope'
 import { DateRangePicker, useDateRange, ymd } from '../../components/DateRange'
 
 export default function Purchases() {
   const navigate = useNavigate()
   const { branches } = useBranchPick()
   const suppliers = useSuppliers()
-  const [branchId, setBranchId] = useState('')
+  const [branchId, setBranchId] = useBranchScope() // '' = all branches; shared with the bar at the top
   const [supplierId, setSupplierId] = useState('')
   const { start, end, valid, pickerProps } = useDateRange('month')
   const list = useQuery({

@@ -8,6 +8,7 @@ import { normalizeOrder, tablesLabel, type Order, type OrderItem, type Page } fr
 import { formatMoney, formatUtcDateTime } from '../lib/format'
 import { Badge, Card, EmptyState, ErrorBanner, Input, PageHeader, Pagination, Select, Spinner, Table, Td, Th } from '../components/ui'
 import { DateRangePicker, useDateRange, ymd } from '../components/DateRange'
+import { useBranchScope } from '../lib/branchScope'
 import { useBranches } from './Branches'
 
 const PAGE_SIZE = 25
@@ -54,7 +55,7 @@ export default function Orders() {
   const [page, setPage] = useState(1)
   const [state, setState] = useState('')
   const [type, setType] = useState('')
-  const [branchId, setBranchId] = useState('')
+  const [branchId, setBranchId] = useBranchScope() // '' = all branches; shared with the bar at the top
   const [search, setSearch] = useState('')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<Set<number>>(new Set())

@@ -6,6 +6,7 @@ import { api } from '../lib/api'
 import { useLiveConnected } from '../lib/live'
 import { normalizeBill, type Page } from '../lib/types'
 import { formatMoney, formatUtcDateTime } from '../lib/format'
+import { useBranchScope } from '../lib/branchScope'
 import { Badge, Card, EmptyState, ErrorBanner, Input, PageHeader, Pagination, Spinner, Table, Td, Th } from '../components/ui'
 
 const PAGE_SIZE = 25
@@ -15,6 +16,8 @@ export default function Bills() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
+  const [branchId] = useBranchScope()
+  useEffect(() => setPage(1), [branchId])
   useEffect(() => {
     const t = setTimeout(() => {
       setQuery(search.trim())
@@ -24,14 +27,14 @@ export default function Bills() {
   }, [search])
 
   const list = useQuery({
-    queryKey: ['bills', page, query],
+    queryKey: ['bills', page, query, branchId],
     // Live updates come over the websocket (SalesLive); only while it is down, check once a minute
     refetchInterval: live ? false : 60_000,
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = query
-        ? await api<Page<Record<string, unknown>[]>>(`/bills/search/${encodeURIComponent(query)}`)
-        : await api<Page<Record<string, unknown>[]>>('/bills', { query: { page, pageSize: PAGE_SIZE } })
+        ? await api<Page<Record<string, unknown>[]>>(`/bills/search/${encodeURIComponent(query)}`, { query: { branchId } })
+        : await api<Page<Record<string, unknown>[]>>('/bills', { query: { page, pageSize: PAGE_SIZE, branchId } })
       return { ...res, data: (res.data ?? []).map(normalizeBill) }
     },
   })

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useBranchScope } from './branchScope'
 import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 import { useBranches } from '../pages/Branches'
@@ -192,9 +193,14 @@ export function useBranchPick(storageKey = 'inv-branch') {
       return null
     }
   })
+  const [scope] = useBranchScope()
   useEffect(() => {
     if (active.length > 0 && (branchId == null || !active.some((b) => b.id === branchId))) setBranchIdState(active[0].id)
   }, [active, branchId])
+  // A branch chosen in the bar at the top wins
+  useEffect(() => {
+    if (scope && active.some((b) => String(b.id) === scope)) setBranchIdState(Number(scope))
+  }, [scope, active])
   const setBranchId = (id: number) => {
     setBranchIdState(id)
     try {

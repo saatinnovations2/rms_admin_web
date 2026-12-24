@@ -3,6 +3,8 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { Building2, CreditCard, Wallet, UtensilsCrossed, Banknote, BadgePercent, Clock, QrCode, UserCheck, Boxes, BookOpenText, CookingPot, ShoppingCart, Truck, Armchair, MonitorSmartphone, BarChart3, ChefHat, ClipboardList, CalendarCheck, Contact, LayoutDashboard, LayoutGrid, LogOut, Mail, Menu, Package, Receipt, Store, Users, X } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import SalesLive from './SalesLive'
+import ScopeBar from './ScopeBar'
+import { BranchScopeProvider } from '../lib/branchScope'
 import NewOrderPopups from './NewOrderPopups'
 import { GuestOrdersBanner } from '../pages/GuestOrders'
 import { SubscriptionBanner } from '../pages/Subscription'
@@ -97,6 +99,7 @@ export default function Layout() {
   )
 
   return (
+    <BranchScopeProvider>
     <div className="min-h-full">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 hidden w-60 lg:block print:hidden">{sidebar}</aside>
@@ -125,9 +128,11 @@ export default function Layout() {
           <NewOrderPopups />
           <SubscriptionBanner />
           <GuestOrdersBanner />
+          <ScopeBar />
           <Outlet />
         </main>
       </div>
     </div>
+    </BranchScopeProvider>
   )
 }

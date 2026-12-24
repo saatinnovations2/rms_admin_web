@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useBranchScope } from '../lib/branchScope'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Receipt, Search, Send, Trash2, X } from 'lucide-react'
@@ -53,9 +54,12 @@ export default function NewOrder() {
   const [group, setGroup] = useState('')
   const [after, setAfter] = useState<'kitchen' | 'bill'>('kitchen')
 
+  const [scope] = useBranchScope()
   useEffect(() => {
-    if (branchId == null && active.length > 0) setBranchId(active[0].id)
-  }, [active, branchId])
+    // Default: the branch chosen in the bar at the top, else the first one
+    if (branchId == null && active.length > 0)
+      setBranchId(active.find((b) => String(b.id) === scope)?.id ?? active[0].id)
+  }, [active, branchId, scope])
 
   const tables = useQuery({
     queryKey: ['table-status', branchId],

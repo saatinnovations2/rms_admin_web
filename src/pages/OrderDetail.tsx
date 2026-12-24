@@ -6,6 +6,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { normalizeCustomer, normalizeOrder, normalizeProduct, tablesLabel, type Order, type OrderItem, type Page } from '../lib/types'
 import { formatMoney, formatUtcDateTime } from '../lib/format'
+import { ticketNumber } from '../lib/ticket'
 import { Badge, Button, Card, Chip, ConfirmDialog, ErrorBanner, Input, Modal, PageHeader, Select, Spinner, Table, Td, Th } from '../components/ui'
 import { useToast } from '../components/toast'
 import { CapacityWarning, posNow, seatsAt, Stepper } from '../components/ordering'
@@ -178,7 +179,7 @@ export default function OrderDetail() {
                   {i.name}
                   {i.modification && <div className="text-xs font-normal text-amber-700">{i.modification}</div>}
                 </Td>
-                <Td className="text-xs">{i.kotId ? `KOT ${i.kotId}` : i.botId ? `BOT ${i.botId}` : '—'}</Td>
+                <Td className="text-xs">{i.kotId ? ticketNumber('KOT', o.branchCode, o.terminal, i.kotId) : i.botId ? ticketNumber('BOT', o.branchCode, o.terminal, i.botId) : '—'}</Td>
                 <Td>
                   <KitchenBadge item={i} />
                 </Td>
@@ -646,9 +647,11 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
           .filter((i) => !i.isVoid && i.quantity > 0)
           .map((i) => ({ key: String(i.id), name: i.name, productId: i.productId, productType: i.productType ?? null, price: i.price, quantity: i.quantity }))
   const subtotal = lines.reduce((s, i) => s + i.quantity * i.price, 0)
-  // Same arithmetic as the POS bill
-  const vat = subtotal * VAT_RATE
+  // Same arithmetic as the POS bill (IRD order): discount first, then VAT on the taxable amount.
+  // Loyalty points are taken off after VAT, like a voucher.
   const discount = subtotal * (discountPct / 100)
+  const taxable = Math.max(0, subtotal - discount)
+  const vat = taxable * VAT_RATE
   // Loyalty points: the customer's balance from the server, used as an extra discount
   const loyaltySettings = useLoyaltySettings()
   const loyaltyOn = !!loyaltySettings.data?.enabled
@@ -930,8 +933,9 @@ function BillModal({ order, onClose, onDone }: { order: Order; onClose: () => vo
         )}
         <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
           <Row label="Subtotal" value={formatMoney(subtotal)} />
-          <Row label="VAT 13%" value={formatMoney(vat)} />
           {discount > 0 && <Row label={`Discount ${discountPct}%`} value={`- ${formatMoney(discount)}`} />}
+          {discount > 0 && <Row label="Taxable amount" value={formatMoney(taxable)} />}
+          <Row label="VAT 13%" value={formatMoney(vat)} />
           {pointsValue > 0 && <Row label={`Loyalty ${points} points`} value={`- ${formatMoney(pointsValue)}`} />}
           <div className="flex justify-between border-t border-slate-200 pt-1 text-base font-semibold text-slate-900">
             <span>Total</span>

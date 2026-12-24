@@ -1,5 +1,6 @@
 import { amountInWords } from '../lib/amountWords'
-import { formatMoney, formatUtcDateTime } from '../lib/format'
+import { formatMoney } from '../lib/format'
+import { bsDateString } from '../lib/nepaliDate'
 
 /** Default heading of printed customer bills (changed on the Organization page). */
 export const DEFAULT_BILL_TITLE = 'ESTIMATE'
@@ -24,7 +25,8 @@ export interface BillPrintData {
   payments?: { mode: string; amount: number }[]
   items: { itemName: string; quantity: number; price: number }[]
   subTotal: number
-  discountAmount: number
+  discountAmount: number // includes loyaltyDiscount
+  loyaltyDiscount?: number // points used, taken off after VAT
   taxAmount: number
   grandTotal: number
   terminal?: string
@@ -40,7 +42,10 @@ const money = (n: number) => formatMoney(n).replace(/^Rs\.?\s*/, '')
  */
 export function BillPrint({ org, bill, printedBy, copy }: { org: BillPrintOrg; bill: BillPrintData; printedBy?: string | null; copy?: number }) {
   const title = (org.billTitle || '').trim() || DEFAULT_BILL_TITLE
-  const taxable = Math.max(0, bill.subTotal - bill.discountAmount)
+  const when = utcDate(bill.billDate)
+  const points = bill.loyaltyDiscount ?? 0
+  const discount = Math.max(0, bill.discountAmount - points)
+  const taxable = Math.max(0, bill.subTotal - discount)
   const pay = bill.payments && bill.payments.length > 1
     ? bill.payments.map((p) => `${p.mode === 'Credit' ? 'Credit (owed)' : p.mode} ${money(p.amount)}`).join(' + ')
     : bill.paymentMode || '—'
@@ -56,7 +61,8 @@ export function BillPrint({ org, bill, printedBy, copy }: { org: BillPrintOrg; b
         {bill.isVoid && <div className="font-bold">*** VOID ***</div>}
       </div>
       <Hr />
-      <Pair l={`Bill No: ${bill.invoiceNumber || '—'}`} r={bill.billDate ? formatUtcDateTime(bill.billDate) : ''} />
+      <Pair l={`Bill No: ${bill.invoiceNumber || '—'}`} r={when ? `Time: ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''} />
+      {when && <div>Date: {bsDateString(when) ? `${bsDateString(when)} BS (${ad(when)} AD)` : ad(when)}</div>}
       {bill.fiscalYear && <div>Fiscal Year: {bill.fiscalYear}</div>}
       <div>Buyer's Name: {bill.customer || 'Cash'}</div>
       {bill.customerAddress && <div>Address: {bill.customerAddress}</div>}
@@ -81,9 +87,10 @@ export function BillPrint({ org, bill, printedBy, copy }: { org: BillPrintOrg; b
       </table>
       <Hr />
       <Pair l="Sub Total" r={money(bill.subTotal)} />
-      {bill.discountAmount > 0.004 && <Pair l="Discount" r={`-${money(bill.discountAmount)}`} />}
+      {discount > 0.004 && <Pair l="Discount" r={`-${money(discount)}`} />}
       <Pair l="Taxable Amount" r={money(taxable)} />
       <Pair l="VAT 13%" r={money(bill.taxAmount)} />
+      {points > 0.004 && <Pair l="Loyalty points" r={`-${money(points)}`} />}
       <Hr double />
       <Pair l="Grand Total" r={money(bill.grandTotal)} bold />
       <Hr double />
@@ -95,6 +102,15 @@ export function BillPrint({ org, bill, printedBy, copy }: { org: BillPrintOrg; b
     </div>
   )
 }
+
+/** Server times are UTC without a zone mark. */
+function utcDate(v?: string): Date | null {
+  if (!v) return null
+  const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(v) ? v : v + 'Z')
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+const ad = (d: Date) => `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`
 
 function Pair({ l, r, bold }: { l: string; r: string; bold?: boolean }) {
   return (

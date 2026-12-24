@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { useMemo, useState } from 'react'
+import { useBranchScope } from '../lib/branchScope'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Power, Trash2, Users as UsersIcon } from 'lucide-react'
 import { api } from '../lib/api'
@@ -12,7 +13,9 @@ export default function Tables() {
   const qc = useQueryClient()
   const toast = useToast()
   const branches = useBranches()
-  const [branchFilter, setBranchFilter] = useState<number | 'all'>('all')
+  const [scope] = useBranchScope()
+  const [branchFilter, setBranchFilter] = useState<number | 'all'>(scope ? Number(scope) : 'all')
+  useEffect(() => setBranchFilter(scope ? Number(scope) : 'all'), [scope])
   const [editing, setEditing] = useState<RestTable | 'new' | null>(null)
   const [deleting, setDeleting] = useState<RestTable | null>(null)
   const tables = useQuery({

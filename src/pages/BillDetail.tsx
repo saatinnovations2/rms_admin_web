@@ -117,10 +117,11 @@ export default function BillDetail() {
             {b.discountAmount - b.loyaltyDiscount > 0.004 && (
               <Row label="Discount" value={`− ${formatMoney(b.discountAmount - b.loyaltyDiscount)}`} />
             )}
+            <Row label="Taxable amount" value={formatMoney(Math.max(0, b.subTotal - (b.discountAmount - b.loyaltyDiscount)))} />
+            <Row label="VAT 13%" value={formatMoney(b.taxAmount)} />
             {b.loyaltyDiscount > 0 && (
               <Row label={`Loyalty (${b.pointsRedeemed} points)`} value={`− ${formatMoney(b.loyaltyDiscount)}`} />
             )}
-            <Row label="Tax" value={formatMoney(b.taxAmount)} />
             <Row label="Grand total" value={formatMoney(b.grandTotal)} strong />
           </dl>
         </Card>

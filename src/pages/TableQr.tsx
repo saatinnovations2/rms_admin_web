@@ -6,6 +6,7 @@ import { api } from '../lib/api'
 import { Button, ConfirmDialog, ErrorBanner, PageHeader, Select, Spinner } from '../components/ui'
 import { QrCode } from '../components/QrCode'
 import { useToast } from '../components/toast'
+import { useBranchScope } from '../lib/branchScope'
 import { useBranches } from './Branches'
 
 interface TableQr { tableId: number; tableName: string; token: string }
@@ -18,7 +19,7 @@ export default function TableQrPage() {
   const qc = useQueryClient()
   const toast = useToast()
   const branches = useBranches().data ?? []
-  const [branchId, setBranchId] = useState('')
+  const [branchId, setBranchId] = useBranchScope() // '' = all branches; shared with the bar at the top
   const branch = Number(branchId) || branches[0]?.id
   const [renew, setRenew] = useState<TableQr | null>(null)
   const q = useQuery({

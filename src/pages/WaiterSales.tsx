@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { formatMoney } from '../lib/format'
 import { Card, EmptyState, ErrorBanner, PageHeader, Select, Spinner, Table, Td, Th } from '../components/ui'
 import { DateRangePicker, useDateRange, ymd } from '../components/DateRange'
+import { useBranchScope } from '../lib/branchScope'
 import { useBranches } from './Branches'
 
 interface WaiterRow {
@@ -14,7 +14,7 @@ interface WaiterRow {
 /** Sales per waiter: what each one sold, the bills of orders they opened, and voids. */
 export default function WaiterSales() {
   const branches = useBranches().data ?? []
-  const [branchId, setBranchId] = useState('')
+  const [branchId, setBranchId] = useBranchScope() // '' = all branches; shared with the bar at the top
   const { start, end, pickerProps } = useDateRange('7d')
   const q = useQuery({
     queryKey: ['report', 'waiters', branchId, ymd(start), ymd(end)],

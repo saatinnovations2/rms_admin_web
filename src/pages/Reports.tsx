@@ -7,6 +7,8 @@ import type { FullReport } from '../lib/types'
 import { formatMoney, utcIsoForLocal } from '../lib/format'
 import { Button, Card, ErrorBanner, PageHeader, Spinner } from '../components/ui'
 import { DateRangePicker, rangeLabel, useDateRange, ymd } from '../components/DateRange'
+import { useScopeLabel } from '../components/ScopeBar'
+import { useBranchScope } from '../lib/branchScope'
 
 function downloadCsv(name: string, rows: (string | number)[][]) {
   const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
@@ -20,11 +22,13 @@ function downloadCsv(name: string, rows: (string | number)[][]) {
 
 export default function Reports() {
     const { start, end, valid: validRange, pickerProps } = useDateRange()
+  const [branchId] = useBranchScope()
+  const scope = useScopeLabel()
 
   const report = useQuery({
-    queryKey: ['report', start.toISOString(), end.toISOString()],
+    queryKey: ['report', start.toISOString(), end.toISOString(), branchId],
     enabled: validRange,
-    queryFn: () => api<FullReport>('/reports-stat', { method: 'POST', body: { startDate: utcIsoForLocal(start), endDate: utcIsoForLocal(end) } }),
+    queryFn: () => api<FullReport>('/reports-stat', { method: 'POST', body: { startDate: utcIsoForLocal(start), endDate: utcIsoForLocal(end), branchId: branchId ? Number(branchId) : null } }),
   })
   const r = report.data
   const daily = (r?.dailySalesDTOList ?? []).map((d) => ({
@@ -41,7 +45,7 @@ export default function Reports() {
     <>
       <PageHeader
         title="Sales reports"
-        description={rangeLabel(start, end)}
+        description={`${scope} · ${rangeLabel(start, end)}`}
         actions={
           r && (
             <Button

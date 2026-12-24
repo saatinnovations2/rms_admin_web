@@ -8,6 +8,7 @@ import type { DayStats, Organization, ReportStat } from '../lib/types'
 import { formatMoney, utcIsoForLocal } from '../lib/format'
 import { Button, Card, ErrorBanner, Field, Input, Modal, PageHeader, Spinner } from '../components/ui'
 import { useToast } from '../components/toast'
+import { useBranchScope } from '../lib/branchScope'
 
 export function useOrganization() {
   return useQuery({
@@ -28,15 +29,16 @@ function last7Days() {
 export default function Dashboard() {
   const live = useLiveConnected()
   const org = useOrganization()
+  const [branchId] = useBranchScope()
   const stats = useQuery({
-    queryKey: ['stat-day'],
+    queryKey: ['stat-day', branchId],
     // Live updates come over the websocket (SalesLive); only while it is down, check once a minute
     refetchInterval: live ? false : 60_000,
-    queryFn: () => api<DayStats>('/bills/stat-day'),
+    queryFn: () => api<DayStats>('/bills/stat-day', { query: { branchId } }),
   })
   const week = useQuery({
-    queryKey: ['report', 'last7'],
-    queryFn: () => api<ReportStat>('/reports-stat', { method: 'POST', body: last7Days() }),
+    queryKey: ['report', 'last7', branchId],
+    queryFn: () => api<ReportStat>('/reports-stat', { method: 'POST', body: { ...last7Days(), branchId: branchId ? Number(branchId) : null } }),
   })
   const [editing, setEditing] = useState(false)
 

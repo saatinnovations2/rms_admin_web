@@ -352,6 +352,7 @@ export interface Order {
   isCancelled: boolean
   branchId: number
   branchName: string
+  branchCode: string
   terminal: string
   guest: number
   employee: string
@@ -406,6 +407,7 @@ export function normalizeOrder(r: Raw): Order {
     isCancelled: bool(r, 'isCancelled', 'cancelled') || str(r.status) === 'VOIDED',
     branchId: num(r.branchId),
     branchName: str(r.branchName),
+    branchCode: str(r.branchCode),
     terminal: str(r.terminal),
     guest: num(r.guest),
     employee: str(r.employee),
@@ -437,9 +439,10 @@ export interface KitchenItem {
   kotId: number | null
   botId: number | null
   branchName: string
+  branchCode?: string
   terminal: string
   startTime: string // UTC
-  /** Full ticket number, e.g. "KOT KTM-T2-1". */
+  /** Full ticket number, e.g. "KOT-KTM-T2-011". */
   ticket?: string | null
   orderId?: number | null
   tableNumber?: string | null

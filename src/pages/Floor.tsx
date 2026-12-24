@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useBranchScope } from '../lib/branchScope'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { seatsAt } from '../components/ordering'
@@ -35,9 +36,13 @@ export default function Floor() {
   const branches = useBranches()
   const active = (branches.data ?? []).filter((b) => b.isActive)
   const [branchId, setBranchId] = useState<number | null>(null)
+  const [scope] = useBranchScope()
+  // Follows the branch chosen in the bar at the top; "all branches" = the first one
   useEffect(() => {
-    if (branchId == null && active.length > 0) setBranchId(active[0].id)
-  }, [active, branchId])
+    if (scope && active.some((b) => String(b.id) === scope)) {
+      if (branchId !== Number(scope)) setBranchId(Number(scope))
+    } else if (branchId == null && active.length > 0) setBranchId(active[0].id)
+  }, [active, branchId, scope])
 
   const branchCode = active.find((b) => b.id === branchId)?.code ?? null
   const live = useLiveConnected()

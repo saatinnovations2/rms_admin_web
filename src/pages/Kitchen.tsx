@@ -6,12 +6,18 @@ import { useLiveConnected } from '../lib/live'
 import type { KitchenItem } from '../lib/types'
 import { formatUtcDateTime, utcIsoForLocal } from '../lib/format'
 import { humanDuration, toSeconds } from '../lib/duration'
+import { ticketNumber } from '../lib/ticket'
+import { useBranchScope } from '../lib/branchScope'
+import { useBranches } from './Branches'
 import { Badge, Card, EmptyState, ErrorBanner, PageHeader, Spinner, Table, Td, Th } from '../components/ui'
 import { DateRangePicker, rangeLabel, useDateRange } from '../components/DateRange'
 
 export default function Kitchen() {
   const live = useLiveConnected()
   const { start, end, valid, pickerProps } = useDateRange('today')
+  const [branchId] = useBranchScope()
+  const branches = useBranches().data ?? []
+  const branchName = branches.find((b) => String(b.id) === branchId)?.name
   const data = useQuery({
     queryKey: ['kitchen', start.toISOString(), end.toISOString()],
     enabled: valid,
@@ -24,8 +30,14 @@ export default function Kitchen() {
       }),
   })
 
+  // One branch chosen in the bar at the top: only its tickets
+  const items = useMemo(
+    () => (data.data ?? []).filter((r) => !branchName || r.branchName === branchName),
+    [data.data, branchName],
+  )
+
   const stats = useMemo(() => {
-    const rows = data.data ?? []
+    const rows = items
     const done = rows.filter((r) => r.completeStatus && toSeconds(r.preparedTime) > 0)
     const timed = done.filter((r) => toSeconds(r.expectedPreparationTime) > 0)
     const late = timed.filter((r) => toSeconds(r.extraTime) > 0)
@@ -52,11 +64,11 @@ export default function Kitchen() {
       dishes,
       recent: [...rows].sort((a, b) => (a.startTime < b.startTime ? 1 : -1)).slice(0, 50),
     }
-  }, [data.data])
+  }, [items])
 
   return (
     <>
-      <PageHeader title="Kitchen performance" description={`How fast the kitchen and bar prepare orders · ${rangeLabel(start, end)}`} />
+      <PageHeader title="Kitchen performance" description={`How fast the kitchen and bar prepare orders · ${branchName ?? 'All branches'} · ${rangeLabel(start, end)}`} />
       <DateRangePicker {...pickerProps} />
       {!valid ? (
         <ErrorBanner error={new Error('The start date must be before the end date.')} />
@@ -131,7 +143,7 @@ export default function Kitchen() {
                   <tr key={r.id}>
                     <Td>{formatUtcDateTime(r.startTime)}</Td>
                     <Td className="text-xs whitespace-nowrap">
-                      {r.ticket ?? (r.kotId ? `KOT ${r.terminal ? `${r.terminal}-` : ''}${r.kotId}` : r.botId ? `BOT ${r.terminal ? `${r.terminal}-` : ''}${r.botId}` : '—')}
+                      {r.ticket ?? (r.kotId ? ticketNumber('KOT', r.branchCode, r.terminal, r.kotId) : r.botId ? ticketNumber('BOT', r.branchCode, r.terminal, r.botId) : '—')}
                       {r.orderId != null && (
                         <Link to={`/orders/${r.orderId}`} className="block text-slate-500 hover:underline">
                           #{r.orderId}{r.tableNumber ? ` · ${r.tableNumber}` : ''}

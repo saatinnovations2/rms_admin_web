@@ -123,7 +123,8 @@ function UserForm({ user, onClose, onSaved }: { user: User | null; onClose: () =
   const errors = {
     fullName: !user && !fullName.trim() ? 'Full name is required' : undefined,
     email: !/^\S+@\S+\.\S+$/.test(email) ? 'Enter a valid email' : undefined,
-    password: !user && password.length < 6 ? 'At least 6 characters' : undefined,
+    // Same rule as the server: 8+ characters with a letter and a number
+    password: !user && (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) ? 'At least 8 characters, with a letter and a number' : undefined,
   }
   const valid = !errors.fullName && !errors.email && !errors.password
 

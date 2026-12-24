@@ -8,11 +8,12 @@ import { Badge, Button, Card, EmptyState, ErrorBanner, Field, Input, Modal, Page
 import { DateRangePicker, useDateRange, ymd } from '../components/DateRange'
 import { useToast } from '../components/toast'
 import { useBranches } from './Branches'
+import { useBranchScope } from '../lib/branchScope'
 
 /** Cash drawer shifts of every terminal, and the admin panel's own drawer (T1). */
 export default function CashDrawer() {
   const branches = useBranches().data ?? []
-  const [branchId, setBranchId] = useState('')
+  const [branchId, setBranchId] = useBranchScope() // '' = all branches; shared with the bar at the top
   const myBranch = Number(branchId) || branches[0]?.id
   const { start, end, pickerProps } = useDateRange('7d')
   const [selected, setSelected] = useState<CashSession | null>(null)
